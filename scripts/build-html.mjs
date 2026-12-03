@@ -46,6 +46,10 @@ const P = [
   ['IMG_2866', 'Arco in pietra e mattoni su una piazzetta di un borgo, con due gatti sul selciato e un portone in legno', 'Padroni di casa'],
   ['IMG_0307', 'Insegna luminosa di un caffè di notte, con i motorini parcheggiati davanti', 'Aperto fino a tardi'],
   ['IMG_2919', 'Alba sopra le colline avvolte dalla nebbia', 'Mare di nebbia'],
+  ['DSC01375', 'Facciata gialla decorata a mosaico di ceramica, con persiane rosse e lampioni ai lati della scalinata', 'Palazzo in giallo'],
+  ['DSC01396', 'Lampadario di cappelli conici e lampadine appeso tra i rami di un grande albero', 'Cappelli di luce'],
+  ['DSC01418', 'Torre in mattoni con iscrizioni in caratteri cinesi e un cancello di metallo, tra i rami di un albero', 'La torre'],
+  ['DSC01445', 'Giardino con un ponte di mattoni e un padiglione, visto attraverso porte di legno rosso aperte', 'Oltre la soglia'],
 ];
 
 // Layout desktop: gruppi di MASSIMO 2 foto, uno sotto l'altro, sfalsati (come il collage della preview).
@@ -72,6 +76,8 @@ const GROUPS = [ // ritmo della preview: coppia, coppia, singola larga, singola�
   [[28, 14, 10, 0], [29, 3, 7, 3]],
   [[30, 10, 10, 0]],
   [[31, 8, 15, 0]],
+  [[32, 4, 13, 0], [33, 19, 5, 3]],
+  [[34, 3, 9, 0], [35, 14, 9, 4]],
 ];
 const D_GAP = 3; // righe vuote tra un gruppo e il successivo (preview: 2–4)
 // Mobile: una foto per volta, a zig-zag: [colonne occupate, sinistra|destra]

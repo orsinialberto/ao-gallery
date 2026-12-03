@@ -1,4 +1,4 @@
-// Check del repository (zero dipendenze): file richiesti, 31 sorgenti, link/asset locali di site/ risolvibili, JS valido.
+// Check del repository (zero dipendenze): file richiesti, 35 sorgenti, link/asset locali di site/ risolvibili, JS valido.
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ for (const f of ['README.md', 'CREDITS.md', 'site/tokens.css', 'mockups/stampa/D
 // gli originali (images/source/) sono solo locali, non nel repository: il controllo vale solo se la cartella c'è
 if (await exists(join(root, 'images/source'))) {
   const src = (await readdir(join(root, 'images/source'))).filter((f) => /\.jpe?g$/i.test(f));
-  if (src.length !== 31) errors.push(`images/source: attesi 31 JPG, trovati ${src.length}`);
+  if (src.length !== 35) errors.push(`images/source: attesi 35 JPG, trovati ${src.length}`);
 }
 
 const site = join(root, 'site');
