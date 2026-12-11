@@ -4,33 +4,37 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 (repository https://github.com/orsinialberto/ao-gallery, pubblicato con GitHub Pages).
 
 ## Struttura
-- `brief/` brief e materiali ricevuti · `audit/` audit · `content/` piano contenuti
-- `images/source/` 35 foto originali (DSC*.jpg e IMG_*.jpg/jpeg, non rinominate). **Solo locale: ignorata da git, non è nel repository**
+- `brief/` brief e materiali ricevuti · `audit/` audit · `content/photos.json` elenco foto (titolo, testo alternativo) e layout del collage
+- `images/source/` foto originali (DSC*.jpg e IMG_*.jpg/jpeg, non rinominate). **Solo locale: ignorata da git, non è nel repository**. Le foto arrivate da Lightroom con "Condividi" non hanno l'originale qui
 - `images/generated/` immagini generate + `prompts.md`
 - `mockups/stampa/` DESIGN.md e preview originali dello stile (riferimento)
-- `site/` sito di produzione (è la cartella pubblicata): `index.html` (collage di 35 foto), `404.html`, `style.css`, `tokens.css`, `script.js` (splash d'ingresso e visore), `sitemap.xml`, `robots.txt`, `CNAME`, favicon, font, `images/photos/` (AVIF/WebP/JPEG responsive, **generate e committate**)
+- `site/` sito di produzione (è la cartella pubblicata): `index.html` (collage), `404.html`, `style.css`, `tokens.css`, `script.js` (splash d'ingresso e visore), `sitemap.xml`, `robots.txt`, `CNAME`, favicon, font, `images/photos/` (AVIF/WebP/JPEG responsive, **generate e committate**)
 - `scripts/` build, check e anteprima
-- `.github/workflows/deploy.yml` deploy
+- `.github/workflows/deploy.yml` deploy · `.github/workflows/ingest.yml` foto condivise da Lightroom
 
 ## Comandi (Node >= 20, nessuna dipendenza)
 - `npm run preview` serve `site/` su http://127.0.0.1:4173/ (`npm run preview -- 8080` per altra porta)
-- `npm run check` verifica file richiesti, link/asset locali, sintassi JS; i 35 sorgenti solo se `images/source/` esiste (in CI non c'è)
+- `npm run check` verifica file richiesti, coerenza di `content/photos.json` con manifest e pagina, link/asset locali, sintassi JS
 
 ## Come si modifica il sito
 `site/index.html` e il blocco `/*GRID*/…/*END*/` di `site/style.css` sono **generati** da `scripts/build-html.mjs`: non modificarli a mano.
-Elenco foto, testi alternativi, titoli delle didascalie del visore, layout del collage (liste `GROUPS` e `M_SPAN`), dominio (`SITE`), meta tag, 404, sitemap e robots stanno in quello script.
+Elenco foto, testi alternativi, titoli delle didascalie del visore e layout desktop del collage stanno in `content/photos.json`; layout mobile (`M_SPAN`), dominio (`SITE`), meta tag, 404, sitemap e robots stanno nello script.
 L'indirizzo dell'icona email non è scritto nello script: arriva dalla variabile d'ambiente `CONTACT_EMAIL`, da impostare sul proprio computer (senza, lo script si ferma senza scrivere nulla).
 Dopo ogni modifica: `node scripts/build-html.mjs` poi `npm run check`. Stile, splash e visore si modificano direttamente in `site/style.css` e `site/script.js`.
 
 ## Aggiungere o cambiare foto
-1. Copia i nuovi originali in `images/source/` (solo locale).
-2. `npm i --no-save sharp` (serve solo qui, non è una dipendenza del repo) → `node scripts/build-images.mjs` (genera `site/images/photos/` e `images/manifest.json`, a 480/960/1600 px in AVIF/WebP/JPEG).
-3. Aggiungi la foto (nome file, testo alternativo in italiano, titolo della didascalia; il numero segue l'ordine) all'elenco `P` di `scripts/build-html.mjs`, il suo posto in `GROUPS` (max 2 foto per riga) e un valore in `M_SPAN`; aggiorna il numero atteso (35) in `scripts/check.mjs` e nei testi.
-4. `node scripts/build-html.mjs` → `npm run check` → commit di `site/` e `images/manifest.json`.
-**La CI non rigenera le immagini**: pubblica solo ciò che è committato in `site/`.
+**Il modo semplice: "Condividi" da Lightroom** (iPhone, iPad, Mac). Si scrivono Titolo e Didascalia in Lightroom e si condivide con il Comando Rapido "Pubblica in galleria": GitHub fa tutto il resto e pubblica. Preparazione e uso: [`docs/condividi-da-lightroom.md`](docs/condividi-da-lightroom.md).
+
+In locale, con lo stesso risultato:
+1. `npm i --no-save sharp` (serve solo qui, non è una dipendenza del repo).
+2. `node scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini in `site/images/photos/`, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo e testo alternativo dai metadati Titolo e Didascalia; posto nel collage automatico). Se la foto c'è già, la sostituisce.
+3. Eventuali ritocchi a titoli, testi o posizione in `content/photos.json` → `node scripts/build-html.mjs` → `npm run check` → commit di `site/`, `content/` e `images/manifest.json`.
+
+Per rigenerare tutte le immagini dagli originali: `node scripts/build-images.mjs`. Rigenera solo le foto presenti in `images/source/` e lascia com'è il resto.
+**La CI di deploy non rigenera le immagini**: pubblica solo ciò che è committato in `site/` (le genera solo il workflow "Foto da Lightroom", che poi le committa).
 
 ## Pubblicazione
-- Ogni **push su `main`** avvia `.github/workflows/deploy.yml`: esegue `npm run check` e, se passa, pubblica `site/` su GitHub Pages. Se il check fallisce il sito online non cambia. Gli altri branch non avviano nulla; il workflow si può rilanciare a mano da Actions (`workflow_dispatch`).
+- Ogni **push su `main`** (e ogni invio da Lightroom, tramite `ingest.yml`) avvia `.github/workflows/deploy.yml`: esegue `npm run check` e, se passa, pubblica `site/` su GitHub Pages. Se il check fallisce il sito online non cambia. Gli altri branch non avviano nulla; il workflow si può rilanciare a mano da Actions (`workflow_dispatch`).
 - Dominio `gallery.albertorsini.it`: file `site/CNAME`; record DNS `CNAME gallery` → `orsinialberto.github.io`; in Settings → Pages: Source "GitHub Actions", custom domain ed Enforce HTTPS. Se cambia il dominio: aggiorna `SITE` in `scripts/build-html.mjs`, `site/CNAME` e rigenera.
 - Cronologia: `main` è stato ricreato con un solo commit per non caricare gli originali (391 MB). La cronologia completa è nei branch **locali** `archivio-sviluppo` e `archivio-main`; non vanno pubblicati.
 

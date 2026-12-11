@@ -1,0 +1,36 @@
+# Foto condivise da Lightroom (iPhone, iPad, Mac) con il Comando Rapido "Pubblica in galleria":
+# arrivano nella cartella inbox/ del branch "inbox"; questo workflow le aggiunge al sito, fa il commit su main
+# e avvia "Deploy to GitHub Pages". Istruzioni: docs/condividi-da-lightroom.md
+name: Foto da Lightroom
+
+on:
+  push:
+    branches: [inbox]
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit su main e svuotamento di inbox/
+  actions: write  # avvio del deploy (i push fatti dal workflow non lo avviano da soli)
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main # sempre l'ultimo main, anche se il workflow parte da un push su inbox
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Elabora le foto in arrivo e pubblica
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bash scripts/ingest.sh

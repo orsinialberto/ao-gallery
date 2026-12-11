@@ -1,4 +1,4 @@
-// Genera site/index.html e le regole di posizionamento del collage (blocco GRID in site/style.css) da images/manifest.json.
+// Genera site/index.html e le regole di posizionamento del collage (blocco GRID in site/style.css) da content/photos.json e images/manifest.json.
 // Uso: node scripts/build-html.mjs (dopo build-images.mjs); richiede la variabile d'ambiente CONTACT_EMAIL
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -13,72 +13,16 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await readFile(root + 'images/manifest.json', 'utf8'));
 const SITE = 'https://gallery.albertorsini.it'; // dominio di pubblicazione (sitemap, canonical, Open Graph)
 
-// ordine del board · alt · titolo (didascalia del visore; il numero viene dall'ordine)
-const P = [
-  ['DSC01280', 'Barche ormeggiate al tramonto, con il sole sopra le montagne', 'Tramonto a Tam Coc'],
-  ['DSC00122', 'Lampadina a filamento nel buio', 'Filamento'],
-  ['DSC00204', 'Fili d’erba con gocce di pioggia', 'Dopo la pioggia'],
-  ['DSC00374', 'Rifugio in legno sul lago alpino', 'Malghette'],
-  ['DSC00497', 'Scoiattolo su un tronco tagliato', 'L’inquilino'],
-  ['DSC00581', 'Rifugio di montagna con cappella, valle e ghiacciaio', 'Rifugio Denza'],
-  ['DSC00757', 'Risaie a terrazze gialle con una persona', 'Mu Cang Chai'],
-  ['DSC00831', 'Baia con rocce calcaree e una barchetta con un uomo dal cappello conico', 'Lan Ha Bay'],
-  ['DSC01009', 'Mano con unghie decorate su un’impugnatura', 'La presa'],
-  ['DSC01131', 'Prua di barca con bandiera rossa e riflessi dorati', 'Riflessi d’oro'],
-  ['DSC01134', 'Pila di noci di cocco', 'Raccolto'],
-  ['DSC01139', 'Ninfee in bianco e nero con i fiori rosa a colori', 'Rosa sul grigio'],
-  ['DSC01167', 'Veduta dall’alto di un laghetto con passerelle di legno', 'Sentieri d’acqua'],
-  ['DSC01176', 'Cima rocciosa con una pagoda e una scalinata', 'Mua Cave'],
-  ['DSC01186', 'Fiume tra montagne verdi visto dall’alto', 'La via del fiume'],
-  ['DSC01204', 'Fiori viola davanti a un mulino bianco', 'Il mulino'],
-  ['DSC01251', 'Capra che attraversa un viale con un motorino e un tempietto', 'Precedenza'],
-  ['DSC01262', 'Barcaiolo con cappello conico, di spalle, sulle barche', 'L’attesa'],
-  ['DSC01371', 'Testa di drago in mosaico di ceramica', 'Il guardiano'],
-  ['DSC01590', 'Due lanterne gialle accese al buio', 'Hoi An'],
-  ['DSC01971', 'Canale con palme e un cappello conico in primo piano', 'Nel verde'],
-  ['IMG_5561', 'Tramonto sulla spiaggia, con nuvole rosate che si riflettono sulla sabbia bagnata', 'Cielo in terra'],
-  ['IMG_7862', 'Gruppo di cipressi su una collina verde sotto un cielo azzurro', 'Val d’Orcia'],
-  ['IMG_8727', 'Costa con scogliere e spiaggia sabbiosa, con tre persone in cima al sentiero', 'Fino all’oceano'],
-  ['IMG_0308', 'Palazzo colorato di notte, all’angolo di una strada', 'Luci all’angolo'],
-  ['IMG_1060', 'Il tempio di Angkor Wat all’alba, con le palme riflesse nell’acqua', 'Alba ad Angkor Wat'],
-  ['IMG_8741', 'Surfista con la tavola in spalla su una spiaggia, vista dall’alto', 'L’ultima onda'],
-  ['IMG_2899', 'Borgo in pietra con una scalinata, sotto un cielo nuvoloso', 'Borghi Silenti'],
-  ['IMG_2866', 'Arco in pietra e mattoni su una piazzetta di un borgo, con due gatti sul selciato e un portone in legno', 'Padroni di casa'],
-  ['IMG_0307', 'Insegna luminosa di un caffè di notte, con i motorini parcheggiati davanti', 'Aperto fino a tardi'],
-  ['IMG_2919', 'Alba sopra le colline avvolte dalla nebbia', 'Mare di nebbia'],
-  ['DSC01375', 'Facciata gialla decorata a mosaico di ceramica, con persiane rosse e lampioni ai lati della scalinata', 'Palazzo in giallo'],
-  ['DSC01396', 'Lampadario di cappelli conici e lampadine appeso tra i rami di un grande albero', 'Cappelli di luce'],
-  ['DSC01418', 'Torre in mattoni con iscrizioni in caratteri cinesi e un cancello di metallo, tra i rami di un albero', 'La torre'],
-  ['DSC01445', 'Giardino con un ponte di mattoni e un padiglione, visto attraverso porte di legno rosso aperte', 'Oltre la soglia'],
-];
+// Elenco foto e layout del collage: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs)
+// photos: ordine del board · alt · titolo (didascalia del visore; il numero viene dall'ordine)
+// layout: gruppi di MASSIMO 2 foto, uno sotto l'altro, sfalsati (come il collage della preview);
+//         ogni foto è [id, colonna iniziale, colonne occupate, sfasamento in righe dall'inizio del gruppo]
+const data = JSON.parse(await readFile(root + 'content/photos.json', 'utf8'));
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const P = data.photos.map(({ id, alt, title }) => [id, esc(alt), esc(title)]);
+const index = Object.fromEntries(P.map(([id], i) => [id, i + 1]));
 
-// Layout desktop: gruppi di MASSIMO 2 foto, uno sotto l'altro, sfalsati (come il collage della preview).
-// [indice foto (1-based), colonna iniziale, colonne occupate, sfasamento in righe dall'inizio del gruppo]
-const GROUPS = [ // ritmo della preview: coppia, coppia, singola larga, singola…
-  [[1, 5, 9, 0], [2, 19, 6, 4]],
-  [[3, 2, 13, 0], [4, 18, 6, 3]],
-  [[5, 9, 16, 0]],
-  [[6, 3, 8, 0]],
-  [[7, 14, 11, 0], [8, 2, 7, 3]],
-  [[9, 3, 8, 0], [10, 17, 6, 4]],
-  [[11, 6, 14, 0]],
-  [[12, 3, 9, 0]],
-  [[13, 12, 9, 0], [14, 2, 6, 4]],
-  [[15, 8, 16, 0]],
-  [[16, 3, 8, 0], [17, 16, 8, 3]],
-  [[18, 7, 13, 0]],
-  [[19, 3, 7, 0], [20, 18, 6, 3]],
-  [[21, 9, 12, 0]],
-  [[22, 5, 8, 0], [23, 16, 9, 3]],
-  [[24, 3, 7, 0], [25, 13, 11, 4]],
-  [[26, 6, 14, 0]],
-  [[27, 11, 8, 0]],
-  [[28, 14, 10, 0], [29, 3, 7, 3]],
-  [[30, 10, 10, 0]],
-  [[31, 8, 15, 0]],
-  [[32, 4, 13, 0], [33, 19, 5, 3]],
-  [[34, 3, 9, 0], [35, 14, 9, 4]],
-];
+const GROUPS = data.layout.map((g) => g.map(([id, c, s, off]) => [index[id], c, s, off]));
 const D_GAP = 3; // righe vuote tra un gruppo e il successivo (preview: 2–4)
 // Mobile: una foto per volta, a zig-zag: [colonne occupate, sinistra|destra]
 // larghezza mobile (colonne su 8): orizzontali grandi (7–8), verticali un po' più strette (6), con zig-zag leggero
