@@ -11,6 +11,7 @@ if (!EMAIL) { // ci si ferma prima di scrivere qualsiasi file, per non pubblicar
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await readFile(root + 'images/manifest.json', 'utf8'));
+const OG_ID = 'DSC01280'; // foto ritagliata in site/images/og.jpg (anteprima social): ne riusa il testo alternativo
 const SITE = 'https://gallery.albertorsini.it'; // dominio di pubblicazione (sitemap, canonical, Open Graph)
 
 // Elenco foto e layout del collage: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs)
@@ -82,7 +83,7 @@ const og = `<link rel="canonical" href="${SITE}/">
 <meta property="og:type" content="website"><meta property="og:locale" content="it_IT"><meta property="og:site_name" content="Alberto Orsini">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${desc}">
 <meta property="og:url" content="${SITE}/"><meta property="og:image" content="${SITE}/images/og.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${P[0][1]}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${(P.find(([id]) => id === OG_ID) || P[0])[1]}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#F6F4EF">
 <script>try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches){var h=document.documentElement;h.classList.add('splash');setTimeout(function(){h.classList.add('loaded','finished','settled')},7000)}}catch(e){}</script>

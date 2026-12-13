@@ -1,7 +1,7 @@
 # Pubblicare foto da Lightroom con "Condividi"
 
 Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condividi la foto con il Comando Rapido
-**Pubblica in galleria** e dopo 2–3 minuti la foto è online, in fondo al collage.
+**Pubblica in galleria** e dopo 2–3 minuti la foto è online, in cima al collage.
 
 ## Come funziona
 
@@ -9,7 +9,7 @@ Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condivid
 2. Il workflow **Foto da Lightroom** (`.github/workflows/ingest.yml` → `scripts/ingest.sh`) parte da solo e:
    - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo);
    - genera AVIF/WebP/JPEG a 480/960/1600 px (`scripts/add-photos.mjs`), aggiorna `images/manifest.json` e `content/photos.json`;
-   - dà alla foto un posto nel collage, seguendo il ritmo attuale (singola, coppia, singola…);
+   - mette la foto in cima al collage, seguendo il ritmo attuale (singola, coppia, singola…);
    - rigenera `site/index.html`, esegue `npm run check`, fa il commit su `main` e avvia **Deploy to GitHub Pages**;
    - svuota `inbox/`.
 3. Se una foto non va (manca il Titolo, oppure il formato non è JPG), le altre vengono pubblicate lo stesso. Il workflow

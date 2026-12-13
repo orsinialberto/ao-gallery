@@ -27,7 +27,7 @@ Dopo ogni modifica: `node scripts/build-html.mjs` poi `npm run check`. Stile, sp
 
 In locale, con lo stesso risultato:
 1. `npm i --no-save sharp` (serve solo qui, non è una dipendenza del repo).
-2. `node scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini in `site/images/photos/`, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo e testo alternativo dai metadati Titolo e Didascalia; posto nel collage automatico). Se la foto c'è già, la sostituisce.
+2. `node scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini in `site/images/photos/`, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo e testo alternativo dai metadati Titolo e Didascalia; in cima al collage, posto automatico). Se la foto c'è già, la sostituisce.
 3. Eventuali ritocchi a titoli, testi o posizione in `content/photos.json` → `node scripts/build-html.mjs` → `npm run check` → commit di `site/`, `content/` e `images/manifest.json`.
 
 Per rigenerare tutte le immagini dagli originali: `node scripts/build-images.mjs`. Rigenera solo le foto presenti in `images/source/` e lascia com'è il resto.
