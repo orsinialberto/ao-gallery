@@ -77,14 +77,36 @@ Su Mac Lightroom non apre il foglio di condivisione di sistema: si esporta in un
    per esempio `~/Pictures/Galleria`.
 2. Esporta le foto con quel preset, poi nel Finder seleziona i file → tasto destro → **Azioni rapide → Pubblica in galleria**.
 
-Facoltativo, solo Lightroom Classic: per inviare in automatico appena finisce l'esportazione, crea con **Automator** un'app
-"Pubblica in galleria" con l'azione *Esegui script shell* (input: *come argomenti*):
+**Invio automatico (consigliato): cartella che invia da sola.** Con una *Folder Action* di Automator ogni JPG esportato
+nella cartella `Galleria` viene inviato senza passare dal Finder. Funziona con Lightroom e con Lightroom Classic.
 
-```sh
-for f in "$@"; do shortcuts run "Pubblica in galleria" --input-path "$f"; done
-```
+1. **Automator → New Document → Folder Action**; in alto *Folder Action receives files and folders added to* → **Other…** →
+   la cartella `Galleria`.
+2. Aggiungi l'azione **Run Shell Script**, con *Shell* `/bin/zsh` e *Pass input* **as arguments**, e incolla:
 
-e nel preset scegli **Post-elaborazione → Dopo l'esportazione: Apri in un'altra applicazione…** → quell'app.
+   ```sh
+   # Invia tutti i JPG della cartella Galleria e li sposta in Galleria/Inviate.
+   # Un file non inviato resta nella cartella e riparte al prossimo export; una sola esecuzione alla volta.
+   dir="$HOME/Pictures/Galleria"; lock="/tmp/pubblica-galleria.lock"
+   mkdir "$lock" 2>/dev/null || exit 0
+   trap 'rmdir "$lock"' EXIT
+   mkdir -p "$dir/Inviate"
+   sleep 8   # lascia finire a Lightroom l'esportazione
+   while true; do
+     files=("$dir"/*.(jpg|JPG|jpeg|JPEG)(N))
+     (( ${#files} )) || break
+     for f in $files; do
+       sleep 2   # il file deve essere completo prima dell'invio
+       shortcuts run "Pubblica in galleria" --input-path "$f" && mv -f "$f" "$dir/Inviate/"
+     done
+   done
+   ```
+3. Salva (**⌘S**) come `Invia in galleria`.
+
+Perché è fatto così: le foto inviate vengono spostate in `Galleria/Inviate`, quindi la cartella di arrivo resta vuota, un nuovo
+export non sovrascrive file già presenti (macOS non segnala i file sovrascritti) e un file non inviato riparte da solo.
+Il ciclo ricontrolla la cartella finché è vuota, così le foto che Lightroom finisce di scrivere durante l'invio non si perdono.
+Se cambi il percorso della cartella, aggiorna `dir` nello script. `Galleria/Inviate` si può svuotare quando vuoi.
 
 ## Da sapere
 - **Dimensioni**: il sito usa al massimo 1600 px. Inviare circa 2560 px basta e avanza, e tiene leggero il branch `inbox`,
