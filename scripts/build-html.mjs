@@ -14,11 +14,13 @@ const manifest = JSON.parse(await readFile(root + 'images/manifest.json', 'utf8'
 const OG_ID = 'DSC01280'; // foto ritagliata in site/images/og.jpg (anteprima social): ne riusa il testo alternativo
 const SITE = 'https://gallery.albertorsini.it'; // dominio di pubblicazione (sitemap, canonical, Open Graph)
 
-// Elenco foto: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs), in ordine di board
-// (le foto nuove arrivano in cima) · alt · titolo (didascalia del visore; il numero viene dall'ordine)
+// Elenco foto: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs) · alt · titolo (didascalia
+// del visore; il numero viene dall'ordine) · date (data di scatto, dai metadati).
+// Ordine del board: dalla data di scatto più recente alla più vecchia; le foto senza data vanno dopo, nell'ordine del file.
 const data = JSON.parse(await readFile(root + 'content/photos.json', 'utf8'));
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const P = data.photos.map(({ id, alt, title }) => [id, esc(alt), esc(title)]);
+const byDate = [...data.photos].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const P = byDate.map(({ id, alt, title }) => [id, esc(alt), esc(title)]);
 
 // Schema del collage desktop (24 colonne): sequenza fissa di gruppi di MASSIMO 2 foto, uno sotto l'altro, sfalsati,
 // con il ritmo della preview: coppia, coppia, singola larga, singola…  Ogni posto è [colonna iniziale, colonne occupate,

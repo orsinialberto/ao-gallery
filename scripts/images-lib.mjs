@@ -22,11 +22,14 @@ export async function makeVariants(sharp, file, outDir, name) {
   return { width: w0, height: h0, widths: ws, h: ws.map((w) => Math.round((w * h0) / w0)) };
 }
 
-// Titolo e didascalia scritti in Lightroom (XMP dc:title e dc:description, inclusi nell'esportazione con i metadati).
+// Titolo e didascalia scritti in Lightroom (XMP dc:title e dc:description, inclusi nell'esportazione con i metadati)
+// e data di scatto (XMP photoshop:DateCreated / exif:DateTimeOriginal / xmp:CreateDate, altrimenti EXIF), come
+// "AAAA-MM-GGTHH:MM:SS" nell'ora locale dello scatto.
 export async function readTitles(sharp, file) {
-  const { xmp } = await sharp(file).metadata();
-  if (!xmp) return {};
-  const x = xmp.toString('utf8');
+  const { xmp, exif } = await sharp(file).metadata();
+  const x = xmp ? xmp.toString('utf8') : '';
+  const date = readDate(x, exif);
+  if (!x) return { date };
   const pick = (tag) => {
     const m = x.match(new RegExp(`<dc:${tag}\\b[^>]*>[\\s\\S]*?<rdf:li\\b[^>]*>([\\s\\S]*?)</rdf:li>`));
     if (!m) return undefined;
@@ -35,5 +38,15 @@ export async function readTitles(sharp, file) {
       .replace(/\s+/g, ' ').trim().replace(/'/g, '’');
     return t || undefined;
   };
-  return { title: pick('title'), alt: pick('description') };
+  return { title: pick('title'), alt: pick('description'), date };
+}
+
+function readDate(x, exif) {
+  for (const tag of ['photoshop:DateCreated', 'exif:DateTimeOriginal', 'xmp:CreateDate']) {
+    const m = x.match(new RegExp(`${tag}(?:="|>)(\\d{4}-\\d\\d-\\d\\d)(?:T(\\d\\d:\\d\\d)(:\\d\\d)?)?`));
+    if (m) return `${m[1]}T${m[2] || '00:00'}${m[3] || ':00'}`;
+  }
+  // EXIF senza XMP: tra le date presenti (scatto, digitalizzazione, modifica) la più vecchia è quella di scatto
+  const d = exif ? (exif.toString('latin1').match(/\d{4}:\d\d:\d\d \d\d:\d\d:\d\d/g) || []).sort()[0] : undefined;
+  return d ? d.replace(/^(\d{4}):(\d\d):(\d\d) /, '$1-$2-$3T') : undefined;
 }

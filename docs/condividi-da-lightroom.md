@@ -1,7 +1,7 @@
 # Pubblicare foto da Lightroom con "Condividi"
 
 Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condividi la foto con il Comando Rapido
-**Pubblica in galleria** e dopo 2–3 minuti la foto è online, in cima al collage.
+**Pubblica in galleria** e dopo 2–3 minuti la foto è online nel collage, al posto dato dalla sua data di scatto (le più recenti in alto).
 
 ## Come funziona
 
@@ -9,7 +9,7 @@ Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condivid
 2. Il workflow **Foto da Lightroom** (`.github/workflows/ingest.yml` → `scripts/ingest.sh`) parte da solo e:
    - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo);
    - genera AVIF/WebP/JPEG a 480/960/1600 px (`scripts/add-photos.mjs`), aggiorna `images/manifest.json` e `content/photos.json`;
-   - mette la foto in cima all'elenco e ricalcola la disposizione di tutto il collage secondo lo schema (coppia, coppia, singola larga, singola…): ogni foto scala di un posto;
+   - legge la data di scatto, ordina le foto dalla più recente alla più vecchia e ricalcola la disposizione di tutto il collage secondo lo schema (coppia, coppia, singola larga, singola…);
    - rigenera `site/index.html`, esegue `npm run check`, fa il commit su `main` e avvia **Deploy to GitHub Pages**;
    - svuota `inbox/`.
 3. Se una foto non va (manca il Titolo, oppure il formato non è JPG), le altre vengono pubblicate lo stesso. Il workflow
@@ -92,9 +92,10 @@ e nel preset scegli **Post-elaborazione → Dopo l'esportazione: Apri in un'altr
 - **Privacy**: il repository è pubblico e i file caricati restano nella cronologia del branch `inbox`, quindi
   esporta senza la posizione GPS. Le immagini pubblicate sul sito sono comunque prive di EXIF.
 - **Posto nel collage**: è automatico e si ricalcola a ogni invio. Lo schema (`SCHEMA` in `scripts/build-html.mjs`) è una
-  sequenza fissa di posti; le foto li riempiono nell'ordine di `content/photos.json`. Le verticali vengono ristrette
-  (al massimo 10 colonne da sole, 8 in coppia) per non diventare altissime. Per cambiare la disposizione basta cambiare
-  l'ordine delle foto in `content/photos.json`, poi `node scripts/build-html.mjs` e `npm run check`.
+  sequenza fissa di posti; le foto li riempiono in ordine di data di scatto, dalla più recente. Le verticali vengono ristrette
+  (al massimo 10 colonne da sole, 8 in coppia) per non diventare altissime. Le foto senza data (campo `date`
+  in `content/photos.json`, formato `AAAA-MM-GGTHH:MM:SS`) vanno in fondo; per correggere una data modificala lì, poi
+  `node scripts/build-html.mjs` e `npm run check`.
 - **Titoli e testi alternativi**: si cambiano in `content/photos.json`, oppure ricondividendo la foto con i metadati corretti.
 - **Togliere una foto**: eliminala da `content/photos.json`, poi rigenera.
 - **Se qualcosa non va**: GitHub → **Actions → Foto da Lightroom** mostra il riepilogo di ogni invio. Il workflow si può anche

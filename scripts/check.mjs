@@ -20,6 +20,7 @@ if (new Set(ids).size !== ids.length) errors.push('content/photos.json: id ripet
 for (const p of data.photos) {
   if (!manifest[p.id]) errors.push(`content/photos.json: ${p.id} non è in images/manifest.json`);
   if (!p.title || !p.alt) errors.push(`content/photos.json: ${p.id} senza titolo o testo alternativo`);
+  if (p.date !== undefined && !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(p.date)) errors.push(`content/photos.json: data non valida per ${p.id} (AAAA-MM-GGTHH:MM:SS)`);
 }
 const figures = ((await readFile(join(root, 'site/index.html'), 'utf8').catch(() => '')).match(/<figure class="ph /g) || []).length;
 if (figures !== ids.length) errors.push(`site/index.html ha ${figures} foto, content/photos.json ${ids.length}: esegui node scripts/build-html.mjs`);

@@ -5,7 +5,8 @@
 // - Nome della foto sul sito = nome del file senza estensione, ripulito (DSC01445.jpg -> DSC01445). Un eventuale suffisso
 //   "__qualcosa" viene ignorato: il Comando Rapido lo aggiunge per rendere unico il file caricato (DSC01445__20261211-1030.jpg).
 // - Titolo (didascalia del visore) = campo "Titolo" di Lightroom; testo alternativo = campo "Didascalia" (se manca: il titolo).
-// - Le foto nuove vanno in cima all'elenco (la più recente per prima); il posto nel collage lo calcola build-html.mjs
+// - Data di scatto letta dai metadati e salvata in "date": il sito ordina le foto dalla più recente (build-html.mjs).
+// - Le foto nuove vanno in cima all'elenco; il posto nel collage lo calcola build-html.mjs
 //   dallo schema, ricalcolando a ogni build la disposizione di tutte le foto.
 // - Se la foto c'è già, la sostituisce (stessa posizione nell'elenco) e aggiorna titolo e testo se presenti nel file.
 // - Una foto nuova senza titolo non viene pubblicata: lo script lo segnala ed esce con codice 2.
@@ -35,7 +36,7 @@ for (const file of args) {
   const id = toId(file);
   try {
     if (!id) throw new Error('nome del file non valido');
-    const { title, alt } = await readTitles(sharp, file);
+    const { title, alt, date } = await readTitles(sharp, file);
     const known = data.photos.find((p) => p.id === id);
     if (!known && !title) throw new Error('manca il Titolo: scrivilo in Lightroom (pannello Info) ed esporta includendo i metadati');
     const old = (await readdir(out)).filter((x) => x.startsWith(id + '-'));
@@ -44,9 +45,10 @@ for (const file of args) {
     if (known) {
       if (title) known.title = title;
       if (alt || title) known.alt = alt || title;
+      if (date) known.date = date;
       console.log(`aggiornata ${id}: «${known.title}»`);
     } else {
-      data.photos.unshift({ id, title, alt: alt || title });
+      data.photos.unshift({ id, title, alt: alt || title, ...(date && { date }) });
       console.log(`aggiunta ${id}: «${title}»`);
     }
     done.push(id);
