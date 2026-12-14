@@ -51,61 +51,63 @@ main{padding-top:var(--header-h)}
 .fluid .ph img{width:100%;height:100%;object-fit:cover}
 .fluid .ph a{display:block;width:100%;height:100%;cursor:pointer}
 /*GRID*/
-#s02-griglia{grid-template-rows:repeat(252,var(--row))}
+#s02-griglia{grid-template-rows:repeat(261,var(--row))}
 .p1{grid-column:5/14;grid-row:1/11}
 .p2{grid-column:19/25;grid-row:5/11}
 .p3{grid-column:2/15;grid-row:14/26}
 .p4{grid-column:18/24;grid-row:17/23}
 .p5{grid-column:9/25;grid-row:29/44}
-.p6{grid-column:3/11;grid-row:47/64}
-.p7{grid-column:14/25;grid-row:67/76}
-.p8{grid-column:2/9;grid-row:70/77}
-.p9{grid-column:3/11;grid-row:80/88}
-.p10{grid-column:17/23;grid-row:84/90}
-.p11{grid-column:6/20;grid-row:93/106}
-.p12{grid-column:3/12;grid-row:109/118}
-.p13{grid-column:12/21;grid-row:121/130}
-.p14{grid-column:2/8;grid-row:125/131}
-.p15{grid-column:8/24;grid-row:134/149}
-.p16{grid-column:3/11;grid-row:152/160}
-.p17{grid-column:16/24;grid-row:155/163}
-.p18{grid-column:7/20;grid-row:166/178}
-.p19{grid-column:3/10;grid-row:181/188}
-.p20{grid-column:18/24;grid-row:184/190}
-.p21{grid-column:9/21;grid-row:193/204}
-.p22{grid-column:5/13;grid-row:207/215}
-.p23{grid-column:16/25;grid-row:210/219}
-.p24{grid-column:3/10;grid-row:222/229}
-.p25{grid-column:13/24;grid-row:226/236}
-.p26{grid-column:6/20;grid-row:239/252}
+.p6{grid-column:3/11;grid-row:47/55}
+.p7{grid-column:17/25;grid-row:58/75}
+.p8{grid-column:2/9;grid-row:61/67}
+.p9{grid-column:3/11;grid-row:78/86}
+.p10{grid-column:17/23;grid-row:82/88}
+.p11{grid-column:6/20;grid-row:91/104}
+.p12{grid-column:3/12;grid-row:107/116}
+.p13{grid-column:12/21;grid-row:119/128}
+.p14{grid-column:2/8;grid-row:123/129}
+.p15{grid-column:8/24;grid-row:132/147}
+.p16{grid-column:3/11;grid-row:150/158}
+.p17{grid-column:16/24;grid-row:153/161}
+.p18{grid-column:7/20;grid-row:164/176}
+.p19{grid-column:3/10;grid-row:179/186}
+.p20{grid-column:18/24;grid-row:182/188}
+.p21{grid-column:9/21;grid-row:191/202}
+.p22{grid-column:5/13;grid-row:205/213}
+.p23{grid-column:16/25;grid-row:208/217}
+.p24{grid-column:3/10;grid-row:220/227}
+.p25{grid-column:13/24;grid-row:224/234}
+.p26{grid-column:6/20;grid-row:237/250}
+.p27{grid-column:11/19;grid-row:253/261}
 @media (max-width:767px){
-  #s02-griglia{grid-template-rows:repeat(223,var(--row))}
+  #s02-griglia{grid-template-rows:repeat(232,var(--row))}
   .p1{grid-column:1/8;grid-row:1/8}
   .p2{grid-column:1/9;grid-row:10/17}
   .p3{grid-column:1/8;grid-row:19/25}
   .p4{grid-column:1/9;grid-row:27/34}
   .p5{grid-column:1/8;grid-row:36/42}
-  .p6{grid-column:3/9;grid-row:44/55}
-  .p7{grid-column:1/8;grid-row:57/62}
-  .p8{grid-column:1/9;grid-row:64/71}
-  .p9{grid-column:1/8;grid-row:73/79}
-  .p10{grid-column:1/9;grid-row:81/88}
-  .p11{grid-column:1/8;grid-row:90/96}
-  .p12{grid-column:1/9;grid-row:98/105}
-  .p13{grid-column:1/8;grid-row:107/113}
-  .p14{grid-column:1/9;grid-row:115/122}
-  .p15{grid-column:1/8;grid-row:124/130}
-  .p16{grid-column:1/9;grid-row:132/139}
-  .p17{grid-column:1/8;grid-row:141/147}
-  .p18{grid-column:1/9;grid-row:149/156}
-  .p19{grid-column:1/8;grid-row:158/164}
-  .p20{grid-column:1/9;grid-row:166/173}
-  .p21{grid-column:1/8;grid-row:175/181}
-  .p22{grid-column:1/9;grid-row:183/190}
-  .p23{grid-column:1/8;grid-row:192/198}
-  .p24{grid-column:1/9;grid-row:200/207}
-  .p25{grid-column:1/8;grid-row:209/215}
-  .p26{grid-column:1/9;grid-row:217/224}
+  .p6{grid-column:1/9;grid-row:44/51}
+  .p7{grid-column:1/7;grid-row:53/64}
+  .p8{grid-column:1/9;grid-row:66/72}
+  .p9{grid-column:1/8;grid-row:74/80}
+  .p10{grid-column:1/9;grid-row:82/89}
+  .p11{grid-column:1/8;grid-row:91/97}
+  .p12{grid-column:1/9;grid-row:99/106}
+  .p13{grid-column:1/8;grid-row:108/114}
+  .p14{grid-column:1/9;grid-row:116/123}
+  .p15{grid-column:1/8;grid-row:125/131}
+  .p16{grid-column:1/9;grid-row:133/140}
+  .p17{grid-column:1/8;grid-row:142/148}
+  .p18{grid-column:1/9;grid-row:150/157}
+  .p19{grid-column:1/8;grid-row:159/165}
+  .p20{grid-column:1/9;grid-row:167/174}
+  .p21{grid-column:1/8;grid-row:176/182}
+  .p22{grid-column:1/9;grid-row:184/191}
+  .p23{grid-column:1/8;grid-row:193/199}
+  .p24{grid-column:1/9;grid-row:201/208}
+  .p25{grid-column:1/8;grid-row:210/216}
+  .p26{grid-column:1/9;grid-row:218/225}
+  .p27{grid-column:1/8;grid-row:227/233}
 }
 /*END*/
 
