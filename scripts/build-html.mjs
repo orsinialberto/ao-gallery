@@ -11,7 +11,8 @@ if (!EMAIL) { // ci si ferma prima di scrivere qualsiasi file, per non pubblicar
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await readFile(root + 'images/manifest.json', 'utf8'));
-const OG_ID = 'DSC01280'; // foto ritagliata in site/images/og.jpg (anteprima social): ne riusa il testo alternativo
+// anteprima social: site/images/og.jpg è un'immagine fissa (ritaglio di "Tramonto a Tam Coc"), con il suo testo alternativo
+const OG_ALT = 'Barche ormeggiate al tramonto, con il sole sopra le montagne';
 const SITE = 'https://gallery.albertorsini.it'; // dominio di pubblicazione (sitemap, canonical, Open Graph)
 
 // Elenco foto: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs) · alt · titolo (didascalia
@@ -66,7 +67,7 @@ for (const g of GROUPS) {
   }
   dr += h + D_GAP;
 }
-const dRows = dr - D_GAP - 1;
+const dRows = Math.max(1, dr - D_GAP - 1); // almeno 1 riga anche con la galleria vuota
 let mr = 1;
 P.forEach(([id], i) => {
   const m = manifest[id], s = M_SPAN[i], r = rowsFor(m.width / m.height, s, 33.375, 24);
@@ -88,7 +89,7 @@ P.forEach(([id, alt], i) => {
   desk += `.p${n}{grid-column:${c1}/${c2};grid-row:${r1}/${r2}}\n`;
   mob += `  .p${n}{grid-column:${m1}/${m2};grid-row:${mr1}/${mr2}}\n`;
 });
-const mTotal = mr - M_GAP - 1;
+const mTotal = Math.max(1, mr - M_GAP - 1);
 
 const title = 'Alberto Orsini — Fotografia';
 const desc = 'Portfolio fotografico di Alberto Orsini.';
@@ -108,7 +109,7 @@ const og = `<link rel="canonical" href="${SITE}/">
 <meta property="og:type" content="website"><meta property="og:locale" content="it_IT"><meta property="og:site_name" content="Alberto Orsini">
 <meta property="og:title" content="${title}"><meta property="og:description" content="${desc}">
 <meta property="og:url" content="${SITE}/"><meta property="og:image" content="${SITE}/images/og.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${(P.find(([id]) => id === OG_ID) || P[0])[1]}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${OG_ALT}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#F6F4EF">
 <script>try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches){var h=document.documentElement;h.classList.add('splash');setTimeout(function(){h.classList.add('loaded','finished','settled')},7000)}}catch(e){}</script>
