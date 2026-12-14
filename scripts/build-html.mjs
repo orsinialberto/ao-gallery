@@ -14,16 +14,39 @@ const manifest = JSON.parse(await readFile(root + 'images/manifest.json', 'utf8'
 const OG_ID = 'DSC01280'; // foto ritagliata in site/images/og.jpg (anteprima social): ne riusa il testo alternativo
 const SITE = 'https://gallery.albertorsini.it'; // dominio di pubblicazione (sitemap, canonical, Open Graph)
 
-// Elenco foto e layout del collage: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs)
-// photos: ordine del board · alt · titolo (didascalia del visore; il numero viene dall'ordine)
-// layout: gruppi di MASSIMO 2 foto, uno sotto l'altro, sfalsati (come il collage della preview);
-//         ogni foto è [id, colonna iniziale, colonne occupate, sfasamento in righe dall'inizio del gruppo]
+// Elenco foto: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs), in ordine di board
+// (le foto nuove arrivano in cima) · alt · titolo (didascalia del visore; il numero viene dall'ordine)
 const data = JSON.parse(await readFile(root + 'content/photos.json', 'utf8'));
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const P = data.photos.map(({ id, alt, title }) => [id, esc(alt), esc(title)]);
-const index = Object.fromEntries(P.map(([id], i) => [id, i + 1]));
 
-const GROUPS = data.layout.map((g) => g.map(([id, c, s, off]) => [index[id], c, s, off]));
+// Schema del collage desktop (24 colonne): sequenza fissa di gruppi di MASSIMO 2 foto, uno sotto l'altro, sfalsati,
+// con il ritmo della preview: coppia, coppia, singola larga, singola…  Ogni posto è [colonna iniziale, colonne occupate,
+// sfasamento in righe dall'inizio del gruppo]. A ogni build le foto riempiono i posti nell'ordine dell'elenco, quindi
+// lo schema è sempre rispettato anche quando si aggiungono foto in cima; finiti i posti, lo schema riparte dall'inizio.
+const SCHEMA = [
+  [[5, 9, 0], [19, 6, 4]], [[2, 13, 0], [18, 6, 3]], [[9, 16, 0]], [[3, 8, 0]], [[14, 11, 0], [2, 7, 3]],
+  [[3, 8, 0], [17, 6, 4]], [[6, 14, 0]], [[3, 9, 0]], [[12, 9, 0], [2, 6, 4]], [[8, 16, 0]],
+  [[3, 8, 0], [16, 8, 3]], [[7, 13, 0]], [[3, 7, 0], [18, 6, 3]], [[9, 12, 0]], [[5, 8, 0], [16, 9, 3]],
+  [[3, 7, 0], [13, 11, 4]], [[6, 14, 0]], [[11, 8, 0]], [[14, 10, 0], [3, 7, 3]], [[10, 10, 0]], [[8, 15, 0]],
+  [[4, 13, 0], [19, 5, 3]], [[3, 9, 0], [14, 9, 4]]
+];
+// Le foto verticali non superano 10 colonne da sole e 8 in coppia (altrimenti diventerebbero altissime): una singola
+// resta centrata sul suo posto, in una coppia resta fermo il lato esterno (quello lontano dall'altra foto).
+const V_MAX = [10, 8];
+const GROUPS = [];
+for (let n = 1, k = 0; n <= P.length; k++) {
+  const slots = SCHEMA[k % SCHEMA.length].slice(0, P.length - n + 1);
+  GROUPS.push(slots.map(([c, s, off], j) => {
+    const m = manifest[P[n - 1 + j][0]], max = V_MAX[slots.length - 1];
+    if (m.height > m.width && s > max) {
+      const left = slots.length === 1 ? c + Math.floor((s - max) / 2) : (c < slots[1 - j][0] ? c : c + s - max);
+      [c, s] = [left, max];
+    }
+    return [n + j, c, s, off];
+  }));
+  n += slots.length;
+}
 const D_GAP = 3; // righe vuote tra un gruppo e il successivo (preview: 2–4)
 // Mobile: una foto per volta, a zig-zag: [colonne occupate, sinistra|destra]
 // larghezza mobile (colonne su 8): orizzontali grandi (7–8), verticali un po' più strette (6), con zig-zag leggero

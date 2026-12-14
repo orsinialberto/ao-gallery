@@ -9,14 +9,14 @@ Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condivid
 2. Il workflow **Foto da Lightroom** (`.github/workflows/ingest.yml` → `scripts/ingest.sh`) parte da solo e:
    - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo);
    - genera AVIF/WebP/JPEG a 480/960/1600 px (`scripts/add-photos.mjs`), aggiorna `images/manifest.json` e `content/photos.json`;
-   - mette la foto in cima al collage, seguendo il ritmo attuale (singola, coppia, singola…);
+   - mette la foto in cima all'elenco e ricalcola la disposizione di tutto il collage secondo lo schema (coppia, coppia, singola larga, singola…): ogni foto scala di un posto;
    - rigenera `site/index.html`, esegue `npm run check`, fa il commit su `main` e avvia **Deploy to GitHub Pages**;
    - svuota `inbox/`.
 3. Se una foto non va (manca il Titolo, oppure il formato non è JPG), le altre vengono pubblicate lo stesso. Il workflow
    finisce in errore e GitHub ti manda un'email con il motivo: correggi in Lightroom e condividi di nuovo.
 
 **Il nome del file decide quale foto è.** `DSC01445.jpg` diventa la foto `DSC01445`. Se ricondividi una foto con lo stesso
-nome (per esempio dopo averla ritoccata), **sostituisce** quella pubblicata e mantiene il suo posto nel collage.
+nome (per esempio dopo averla ritoccata), **sostituisce** quella pubblicata e mantiene la sua posizione nell'elenco.
 
 ## Preparazione (una volta sola)
 
@@ -91,10 +91,11 @@ e nel preset scegli **Post-elaborazione → Dopo l'esportazione: Apri in un'altr
   la cui cronologia conserva i file caricati. Se un giorno vuoi ripulirlo: cancella il branch `inbox` e ricrealo da `main`.
 - **Privacy**: il repository è pubblico e i file caricati restano nella cronologia del branch `inbox`, quindi
   esporta senza la posizione GPS. Le immagini pubblicate sul sito sono comunque prive di EXIF.
-- **Posto nel collage**: è automatico. Per cambiarlo modifica il gruppo della foto in `content/photos.json`
-  (`[id, colonna iniziale 1–24, colonne occupate, sfasamento in righe]`, massimo 2 foto per gruppo),
-  poi `node scripts/build-html.mjs` e `npm run check`.
-- **Ordine, titoli, testi alternativi**: si cambiano in `content/photos.json`, oppure ricondividendo la foto con i metadati corretti.
-- **Togliere una foto**: eliminala da `photos` e dal suo gruppo in `layout` in `content/photos.json`, poi rigenera.
+- **Posto nel collage**: è automatico e si ricalcola a ogni invio. Lo schema (`SCHEMA` in `scripts/build-html.mjs`) è una
+  sequenza fissa di posti; le foto li riempiono nell'ordine di `content/photos.json`. Le verticali vengono ristrette
+  (al massimo 10 colonne da sole, 8 in coppia) per non diventare altissime. Per cambiare la disposizione basta cambiare
+  l'ordine delle foto in `content/photos.json`, poi `node scripts/build-html.mjs` e `npm run check`.
+- **Titoli e testi alternativi**: si cambiano in `content/photos.json`, oppure ricondividendo la foto con i metadati corretti.
+- **Togliere una foto**: eliminala da `content/photos.json`, poi rigenera.
 - **Se qualcosa non va**: GitHub → **Actions → Foto da Lightroom** mostra il riepilogo di ogni invio. Il workflow si può anche
   rilanciare a mano (*Run workflow*).

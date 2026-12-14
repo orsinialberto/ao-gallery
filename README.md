@@ -4,7 +4,7 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 (repository https://github.com/orsinialberto/ao-gallery, pubblicato con GitHub Pages).
 
 ## Struttura
-- `brief/` brief e materiali ricevuti · `audit/` audit · `content/photos.json` elenco foto (titolo, testo alternativo) e layout del collage
+- `brief/` brief e materiali ricevuti · `audit/` audit · `content/photos.json` elenco e ordine delle foto (titolo, testo alternativo)
 - `images/source/` foto originali (DSC*.jpg e IMG_*.jpg/jpeg, non rinominate). **Solo locale: ignorata da git, non è nel repository**. Le foto arrivate da Lightroom con "Condividi" non hanno l'originale qui
 - `images/generated/` immagini generate + `prompts.md`
 - `mockups/stampa/` DESIGN.md e preview originali dello stile (riferimento)
@@ -18,7 +18,7 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 
 ## Come si modifica il sito
 `site/index.html` e il blocco `/*GRID*/…/*END*/` di `site/style.css` sono **generati** da `scripts/build-html.mjs`: non modificarli a mano.
-Elenco foto, testi alternativi, titoli delle didascalie del visore e layout desktop del collage stanno in `content/photos.json`; layout mobile (`M_SPAN`), dominio (`SITE`), meta tag, 404, sitemap e robots stanno nello script.
+Elenco e ordine delle foto, testi alternativi e titoli delle didascalie del visore stanno in `content/photos.json`. Lo schema del collage desktop (`SCHEMA`: sequenza fissa di posti, coppia, coppia, singola larga, singola…) sta nello script: a ogni build le foto riempiono i posti nell'ordine dell'elenco, quindi aggiungendo foto in cima tutta la disposizione si ricalcola e lo schema resta rispettato. Nello script anche layout mobile (`M_SPAN`), dominio (`SITE`), meta tag, 404, sitemap e robots.
 L'indirizzo dell'icona email non è scritto nello script: arriva dalla variabile d'ambiente `CONTACT_EMAIL`, da impostare sul proprio computer (senza, lo script si ferma senza scrivere nulla).
 Dopo ogni modifica: `node scripts/build-html.mjs` poi `npm run check`. Stile, splash e visore si modificano direttamente in `site/style.css` e `site/script.js`.
 
@@ -27,8 +27,8 @@ Dopo ogni modifica: `node scripts/build-html.mjs` poi `npm run check`. Stile, sp
 
 In locale, con lo stesso risultato:
 1. `npm i --no-save sharp` (serve solo qui, non è una dipendenza del repo).
-2. `node scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini in `site/images/photos/`, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo e testo alternativo dai metadati Titolo e Didascalia; in cima al collage, posto automatico). Se la foto c'è già, la sostituisce.
-3. Eventuali ritocchi a titoli, testi o posizione in `content/photos.json` → `node scripts/build-html.mjs` → `npm run check` → commit di `site/`, `content/` e `images/manifest.json`.
+2. `node scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini in `site/images/photos/`, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo e testo alternativo dai metadati Titolo e Didascalia; in cima all'elenco). Se la foto c'è già, la sostituisce.
+3. Eventuali ritocchi a titoli, testi o ordine in `content/photos.json` → `node scripts/build-html.mjs` → `npm run check` → commit di `site/`, `content/` e `images/manifest.json`.
 
 Per rigenerare tutte le immagini dagli originali: `node scripts/build-images.mjs`. Rigenera solo le foto presenti in `images/source/` e lascia com'è il resto.
 **La CI di deploy non rigenera le immagini**: pubblica solo ciò che è committato in `site/` (le genera solo il workflow "Foto da Lightroom", che poi le committa).

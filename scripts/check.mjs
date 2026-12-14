@@ -12,7 +12,7 @@ const walk = async (d) => (await Promise.all((await readdir(d, { withFileTypes: 
 for (const f of ['README.md', 'CREDITS.md', 'site/tokens.css', 'mockups/stampa/DESIGN.md', 'site/index.html', 'site/404.html', 'site/sitemap.xml', 'site/robots.txt', 'site/favicon.svg', 'site/images/og.jpg'])
   if (!(await exists(join(root, f)))) errors.push(`File mancante: ${f}`);
 
-// elenco foto (content/photos.json), manifest e layout del collage devono essere coerenti
+// elenco foto (content/photos.json), manifest e pagina devono essere coerenti
 const data = JSON.parse(await readFile(join(root, 'content/photos.json'), 'utf8'));
 const manifest = JSON.parse(await readFile(join(root, 'images/manifest.json'), 'utf8'));
 const ids = data.photos.map((p) => p.id);
@@ -21,11 +21,6 @@ for (const p of data.photos) {
   if (!manifest[p.id]) errors.push(`content/photos.json: ${p.id} non è in images/manifest.json`);
   if (!p.title || !p.alt) errors.push(`content/photos.json: ${p.id} senza titolo o testo alternativo`);
 }
-const placed = data.layout.flat();
-if (placed.map((x) => x[0]).join() !== ids.join()) errors.push('content/photos.json: il layout deve contenere ogni foto una volta, nello stesso ordine di "photos"');
-for (const g of data.layout) if (!g.length || g.length > 2) errors.push(`content/photos.json: gruppo con ${g.length} foto (1 o 2)`);
-for (const [id, c, w, off] of placed)
-  if (!(c >= 1 && w >= 1 && c + w <= 25 && off >= 0)) errors.push(`content/photos.json: posizione non valida per ${id}`);
 const figures = ((await readFile(join(root, 'site/index.html'), 'utf8').catch(() => '')).match(/<figure class="ph /g) || []).length;
 if (figures !== ids.length) errors.push(`site/index.html ha ${figures} foto, content/photos.json ${ids.length}: esegui node scripts/build-html.mjs`);
 
