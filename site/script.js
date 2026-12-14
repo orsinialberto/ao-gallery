@@ -51,21 +51,25 @@
 /* Stampa — script.js · visore "focus" (comportamento della pagina focus di gregorcollienne.com):
    foto grande al centro, colonna di miniature a sinistra; la rotella scorre colonna e foto insieme.
    Scorrimento ammorbidito, miniatura più vicina al centro = foto attiva, onda quadratica sulle miniature vicine,
-   ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere. */
+   ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere.
+   Zoom: pizzico o doppio tocco (touch), pizzico del trackpad o ctrl+rotella, clic e trascinamento (mouse), tasti + − 0.
+   Tutto schermo: pulsante accanto alla X o tasto F (schermo intero del browser dove c'è, sempre senza miniature). */
 (() => {
   const figs = [...document.querySelectorAll('#s02-griglia .ph')];
   if (!figs.length) return;
   const mq = matchMedia('(max-width:768px)'), rm = matchMedia('(prefers-reduced-motion:reduce)');
   const N = figs.length;
-  let lb, thumbs, focus, cap, items = [], slides = [], pos = [], mid = [], built = false;
+  let lb, thumbs, focus, cap, fsBtn, items = [], slides = [], pos = [], mid = [], built = false;
   let cur = 0, target = 0, min = 0, max = 0, active = -1, raf = 0, last = 0, fast = false, opener = null, introT = 0;
 
   const build = () => {
     built = true;
     lb = document.createElement('div');
     lb.className = 'lb'; lb.tabIndex = -1; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Fotografie');
-    lb.innerHTML = '<button class="lb-x" type="button" aria-label="Chiudi"><i></i><i></i></button><div class="lb-focus"></div><p class="lb-cap"></p><div class="lb-thumbs"></div>';
-    focus = lb.querySelector('.lb-focus'); thumbs = lb.querySelector('.lb-thumbs'); cap = lb.querySelector('.lb-cap');
+    lb.innerHTML = '<button class="lb-x" type="button" aria-label="Chiudi"><i></i><i></i></button>'
+      + '<button class="lb-fs" type="button" aria-label="Schermo intero" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">'
+      + '<path class="fs-in" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/><path class="fs-out" d="M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6"/></svg></button><div class="lb-focus"></div><p class="lb-cap"></p><div class="lb-thumbs"></div>';
+    focus = lb.querySelector('.lb-focus'); fsBtn = lb.querySelector('.lb-fs'); thumbs = lb.querySelector('.lb-thumbs'); cap = lb.querySelector('.lb-cap');
     figs.forEach((f, n) => {
       const src = f.querySelector('picture'), img = src.querySelector('img');
       const s = document.createElement('div'); s.className = 'lb-slide'; focus.append(s); slides.push(s);
@@ -80,11 +84,24 @@
     });
     document.body.append(lb);
     lb.querySelector('.lb-x').addEventListener('click', close);
+    fsBtn.addEventListener('click', () => toggleFull());
     lb.addEventListener('wheel', onWheel, { passive: false });
     lb.addEventListener('touchstart', onTouchStart, { passive: true });
     lb.addEventListener('touchmove', onTouchMove, { passive: false });
     lb.addEventListener('touchend', onTouchEnd, { passive: true });
-    addEventListener('resize', () => { if (lb.classList.contains('open')) { measure(); placeCap(); } });
+    lb.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    // Safari: pizzico del trackpad (su iPhone lo gestiscono già i touch, qui si blocca solo lo zoom della pagina)
+    let gs = 1;
+    lb.addEventListener('gesturestart', (e) => { e.preventDefault(); gs = zs; });
+    lb.addEventListener('gesturechange', (e) => { e.preventDefault(); if (performance.now() - touchAt > 500) zoomTo(gs * e.scale, e.clientX, e.clientY); });
+    lb.addEventListener('gestureend', (e) => e.preventDefault());
+    focus.addEventListener('pointerdown', onPointerDown);
+    focus.addEventListener('pointermove', onPointerMove);
+    focus.addEventListener('pointerup', onPointerEnd);
+    focus.addEventListener('pointercancel', onPointerEnd);
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    addEventListener('resize', () => { if (lb.classList.contains('open')) { zReset(); measure(); placeCap(); } });
     addEventListener('keydown', onKey);
   };
 
@@ -97,6 +114,7 @@
     s.append(pic);
   };
   const setActive = (n) => {
+    zs = 1; zx = zy = 0; if (zp) { zp.style.transform = ''; zp = null; } lb.classList.remove('zoomed');
     if (active >= 0) { slides[active].classList.remove('on'); items[active].classList.remove('is-active'); }
     active = n; slides[n].classList.add('on'); items[n].classList.add('is-active');
     cap.textContent = `${String(n + 1).padStart(2, '0')} — ${figs[n].dataset.title}`;
@@ -158,33 +176,149 @@
     lb.focus({ preventScroll: true }); // niente anello sulla X all'apertura
   };
   const close = () => {
+    if (lb.classList.contains('full')) toggleFull(false);
+    zReset();
     lb.classList.remove('open'); document.documentElement.style.overflow = '';
     introT = setTimeout(() => { cancelAnimationFrame(raf); lb.classList.remove('in'); }, 500);
     if (opener) opener.focus({ preventScroll: true });
   };
 
+  // zoom della foto attiva: zs scala, zx/zy spostamento (px) del centro della foto dal centro dell'area
+  let zs = 1, zx = 0, zy = 0, zp = null, touchAt = 0;
+  const ZMAX = 5;
+  const zBox = () => { // foto a scala 1 (contain nell'area) e centro dell'area, in coordinate dello schermo
+    const r = focus.getBoundingClientRect(), img = figs[active].querySelector('img');
+    const ar = img.getAttribute('width') / img.getAttribute('height'), w = Math.min(r.width, r.height * ar);
+    return { w, h: w / ar, cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+  };
+  // la foto ingrandita copre lo schermo senza lasciare vuoti: se è più piccola dello schermo su un asse, resta centrata
+  const zClamp = () => {
+    const b = zBox();
+    const fit = (v, size, c, V) => { const W = size * zs, a = W / 2 - c, e = V - W / 2 - c; return W <= V ? Math.min(e, Math.max(a, 0)) : Math.min(a, Math.max(e, v)); };
+    zx = fit(zx, b.w, b.cx, innerWidth); zy = fit(zy, b.h, b.cy, innerHeight);
+  };
+  const zApply = (anim) => {
+    const p = active >= 0 && slides[active].querySelector('picture');
+    if (!p) return;
+    zp = p;
+    p.style.transition = anim && !rm.matches ? 'transform .35s cubic-bezier(.22,1,.36,1)' : 'none';
+    p.style.transform = zs === 1 && !zx && !zy ? '' : `translate3d(${zx.toFixed(1)}px,${zy.toFixed(1)}px,0) scale(${zs.toFixed(4)})`;
+    lb.classList.toggle('zoomed', zs > 1.01);
+    if (zs > 1 && !p.dataset.hi) { // ingrandita: la versione più grande, non quella scelta per lo schermo
+      p.dataset.hi = '1'; p.querySelectorAll('[sizes]').forEach((e) => e.setAttribute('sizes', '400vw'));
+    }
+  };
+  const zReset = (anim) => { zs = 1; zx = zy = 0; zApply(anim); };
+  // zoom verso un punto dello schermo: il punto sotto il dito o il cursore resta fermo
+  const zoomTo = (s, px, py, anim) => {
+    if (active < 0) return;
+    const b = zBox(), ns = Math.min(ZMAX, Math.max(1, s));
+    zx = px - b.cx - (px - b.cx - zx) * ns / zs; zy = py - b.cy - (py - b.cy - zy) * ns / zs; zs = ns;
+    if (zs === 1) zx = zy = 0; else zClamp();
+    zApply(anim);
+  };
+  const toggleZoom = (px, py) => (zs > 1.01 ? zReset(true) : zoomTo(2.5, px, py, true));
+  const inFocus = (x, y) => { const r = focus.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+
+  // mouse: clic per ingrandire/tornare, trascinamento per spostare la foto ingrandita
+  let drag = null;
+  function onPointerDown(e) {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    focus.setPointerCapture(e.pointerId);
+  }
+  function onPointerMove(e) {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 4) { drag.moved = true; lb.classList.add('dragging'); }
+    if (zs > 1) { zx += e.clientX - drag.x; zy += e.clientY - drag.y; zClamp(); zApply(); }
+    drag.x = e.clientX; drag.y = e.clientY;
+  }
+  function onPointerEnd(e) {
+    if (!drag) return;
+    const d = drag; drag = null; lb.classList.remove('dragging');
+    if (!d.moved && e.type === 'pointerup') toggleZoom(e.clientX, e.clientY);
+  }
+
+  // tutto schermo: la foto occupa la finestra, senza miniature né didascalia; dove si può, anche schermo intero del browser
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const toggleFull = (on = !lb.classList.contains('full')) => {
+    lb.classList.toggle('full', on); zReset();
+    fsBtn.setAttribute('aria-pressed', String(on)); fsBtn.setAttribute('aria-label', on ? 'Esci da schermo intero' : 'Schermo intero');
+    const req = lb.requestFullscreen || lb.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen;
+    try {
+      if (on && !fsEl() && req) Promise.resolve(req.call(lb)).catch(() => {});
+      if (!on && fsEl() && exit) Promise.resolve(exit.call(document)).catch(() => {});
+    } catch { /* schermo intero del browser non disponibile: resta la modalità nella pagina */ }
+  };
+  function onFsChange() { if (!fsEl() && lb.classList.contains('full')) toggleFull(false); } // uscita con Esc dal browser
+
   const clamp = (v) => Math.min(max, Math.max(min, v));
   function onWheel(e) {
     e.preventDefault();
+    if (e.ctrlKey) { zoomTo(zs * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) * 0.01), e.clientX, e.clientY); return; } // pizzico del trackpad (Chrome, Firefox) o ctrl+rotella
+    if (zs > 1.01) { const k = e.deltaMode === 1 ? 16 : 1; zx -= e.deltaX * k; zy -= e.deltaY * k; zClamp(); zApply(); return; } // ingrandita: la rotella sposta la foto
     let d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (e.deltaMode === 1) d *= 16;
     target = clamp(target + d); fast = false;
   }
-  let tx = 0, ty = 0, vel = 0, mom = 0, touching = false;
+  let tx = 0, ty = 0, vel = 0, mom = 0, touching = false, t0 = 0, pinch = null, held = false, tap = null, lastTap = null;
   const GAIN = 2.2; // scorrimento da touch: la fila si muove più del dito (più veloce)
-  function onTouchStart(e) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; vel = 0; touching = true; cancelAnimationFrame(mom); }
-  function onTouchMove(e) {
-    const x = e.touches[0].clientX, y = e.touches[0].clientY, d = mq.matches ? x - tx : y - ty;
-    e.preventDefault(); target = clamp(target - d * GAIN); vel = -d * GAIN; fast = false; tx = x; ty = y;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  function onTouchStart(e) {
+    touchAt = performance.now(); cancelAnimationFrame(mom); vel = 0;
+    if (e.touches.length >= 2) { // pizzico: la fila torna dov'era al primo tocco e si ingrandisce la foto
+      if (!pinch) {
+        if (zs <= 1.01 && !held) { cur = target = t0; fast = false; }
+        const t = e.touches;
+        pinch = { d: dist(t) || 1, mx: (t[0].clientX + t[1].clientX) / 2, my: (t[0].clientY + t[1].clientY) / 2, s: zs, x: zx, y: zy };
+      }
+      touching = false; tap = null; return;
+    }
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY; t0 = target; touching = zs <= 1.01;
+    tap = { x: tx, y: ty, t: touchAt, moved: false };
   }
-  function onTouchEnd() {
-    if (Math.abs(vel) < 1) { touching = false; return; }
+  function onTouchMove(e) {
+    e.preventDefault(); touchAt = performance.now();
+    const t = e.touches;
+    if (pinch) {
+      if (t.length < 2 || active < 0) return;
+      const b = zBox(), mx = (t[0].clientX + t[1].clientX) / 2, my = (t[0].clientY + t[1].clientY) / 2;
+      const s = Math.min(ZMAX, Math.max(0.7, pinch.s * dist(t) / pinch.d)); // sotto 1 si può stringere un po', poi torna a 1
+      zx = mx - b.cx - (pinch.mx - b.cx - pinch.x) * s / pinch.s; zy = my - b.cy - (pinch.my - b.cy - pinch.y) * s / pinch.s; zs = s;
+      if (zs > 1) zClamp();
+      zApply(); return;
+    }
+    const x = t[0].clientX, y = t[0].clientY, d = mq.matches ? x - tx : y - ty;
+    if (tap && Math.hypot(x - tap.x, y - tap.y) > 10) tap.moved = true;
+    if (zs > 1.01) { zx += x - tx; zy += y - ty; zClamp(); zApply(); tx = x; ty = y; return; } // ingrandita: il dito sposta la foto
+    if (held) { tx = x; ty = y; return; } // dito rimasto dopo un pizzico: niente scorrimento
+    target = clamp(target - d * GAIN); vel = -d * GAIN; fast = false; tx = x; ty = y;
+  }
+  function onTouchEnd(e) {
+    touchAt = performance.now();
+    const n = e.touches.length;
+    if (n) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }
+    if (pinch && n < 2) { pinch = null; held = true; if (zs < 1.05) zReset(true); }
+    if (n) return;
+    if (held) { held = false; touching = false; vel = 0; return; }
+    if (tap && !tap.moved && touchAt - tap.t < 300) { // doppio tocco sulla foto: ingrandisce lì, o torna intera
+      if (lastTap && touchAt - lastTap.t < 350 && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 40 && (zs > 1.01 || inFocus(tap.x, tap.y))) {
+        const { x, y } = tap; lastTap = null; tap = null; touching = false; cur = target = t0; toggleZoom(x, y); return;
+      }
+      lastTap = { x: tap.x, y: tap.y, t: touchAt };
+    }
+    tap = null;
+    if (zs > 1.01 || Math.abs(vel) < 1) { touching = false; return; }
     const step = () => { if (Math.abs(vel) < 0.5) { touching = false; return; } target = clamp(target + vel); vel *= 0.96; mom = requestAnimationFrame(step); };
     mom = requestAnimationFrame(step);
   }
   function onKey(e) {
     if (!lb.classList.contains('open')) return;
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') { if (zs > 1.01) zReset(true); else if (lb.classList.contains('full')) toggleFull(false); else close(); }
+    else if (e.key === 'f' || e.key === 'F') { if (!e.metaKey && !e.ctrlKey && !e.altKey) toggleFull(); }
+    else if (e.key === '+' || e.key === '=') { const b = zBox(); zoomTo(zs * 1.5, b.cx, b.cy, true); }
+    else if (e.key === '-') { const b = zBox(); zoomTo(zs / 1.5, b.cx, b.cy, true); }
+    else if (e.key === '0') zReset(true);
     else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(active + 1); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
     else if (e.key === 'Tab') { // il focus resta dentro la finestra
