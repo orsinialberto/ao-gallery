@@ -67,7 +67,7 @@ for (const g of GROUPS) {
   }
   dr += h + D_GAP;
 }
-const dRows = Math.max(1, dr - D_GAP - 1); // almeno 1 riga anche con la galleria vuota
+const dRows = Math.max(1, dr - D_GAP); // +1 riga: su schermi larghi le foto (che seguono le proporzioni) superano un po' le righe calcolate
 let mr = 1;
 P.forEach(([id], i) => {
   const m = manifest[id], s = M_SPAN[i], r = rowsFor(m.width / m.height, s, 33.375, 24);
@@ -82,7 +82,7 @@ P.forEach(([id, alt], i) => {
   const big = `images/photos/${id}-${m.widths.at(-1)}.jpg`;
   const sizes = `(max-width:767px) ${Math.round(((m2 - m1) / 8) * 100)}vw, ${Math.round(((c2 - c1) / 24) * 100)}vw`;
   const eager = i < 4 || id === 'DSC00497';
-  html += `  <figure class="ph p${n} rv" style="--d:${(0.288 + i * 0.024).toFixed(3)}s" data-title="${P[i][2]}"><a href="${big}" aria-label="Ingrandisci: ${alt}"><picture>` +
+  html += `  <figure class="ph p${n} rv" style="--d:${(0.288 + i * 0.024).toFixed(3)}s;--ar:${m.width}/${m.height}" data-title="${P[i][2]}"><a href="${big}" aria-label="Ingrandisci: ${alt}"><picture>` +
     `<source type="image/avif" srcset="${set('avif')}" sizes="${sizes}"><source type="image/webp" srcset="${set('webp')}" sizes="${sizes}">` +
     `<img src="${big}" srcset="${set('jpg')}" sizes="${sizes}" width="${m.width}" height="${m.height}" alt="${alt}"` +
     `${eager ? (i === 0 ? ' fetchpriority="high"' : '') : ' loading="lazy"'} decoding="async"></picture></a></figure>\n`;
