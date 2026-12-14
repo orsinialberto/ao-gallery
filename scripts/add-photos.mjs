@@ -8,7 +8,7 @@
 // - Data di scatto letta dai metadati e salvata in "date": il sito ordina le foto dalla più recente (build-html.mjs).
 // - Le foto nuove vanno in cima all'elenco; il posto nel collage lo calcola build-html.mjs
 //   dallo schema, ricalcolando a ogni build la disposizione di tutte le foto.
-// - Se la foto c'è già, la sostituisce (stessa posizione nell'elenco) e aggiorna titolo e testo se presenti nel file.
+// - Se la foto c'è già, la sostituisce e aggiorna titolo, testo alternativo e data solo se presenti nel file.
 // - Una foto nuova senza titolo non viene pubblicata: lo script lo segnala ed esce con codice 2.
 // - Con --done, scrive nel file indicato i nomi delle foto pubblicate (uno per riga), per il messaggio di commit.
 import { readFile, readdir, writeFile, rm, mkdir } from 'node:fs/promises';
@@ -44,7 +44,7 @@ for (const file of args) {
     manifest[id] = await makeVariants(sharp, file, out, id);
     if (known) {
       if (title) known.title = title;
-      if (alt || title) known.alt = alt || title;
+      if (alt) known.alt = alt; // senza Didascalia resta il testo alternativo che c'era
       if (date) known.date = date;
       console.log(`aggiornata ${id}: «${known.title}»`);
     } else {
