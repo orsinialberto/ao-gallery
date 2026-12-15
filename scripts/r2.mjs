@@ -30,10 +30,12 @@ function connect() {
   endpoint = `https://${account}.r2.cloudflarestorage.com`;
 }
 
-const objectUrl = (bucket, key) => `${endpoint}/${bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
+const objectUrl = (bucket, key) => {
+  connect();
+  return `${endpoint}/${bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
+};
 
 async function call(method, url, init = {}) {
-  connect();
   const res = await client.fetch(url, { method, ...init });
   if (!res.ok) throw new Error(`R2 ${method} ${url.replace(endpoint, '')}: ${res.status} ${await res.text()}`);
   return res;
