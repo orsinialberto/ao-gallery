@@ -6,10 +6,12 @@
 //   node scripts/r2.mjs upload-dir <cartella>             carica tutti i file della cartella nel bucket delle foto
 //   node scripts/r2.mjs pull-inbox <cartella>             scarica le foto in arrivo (inbox/) e stampa le loro chiavi
 //   node scripts/r2.mjs delete-inbox <elenco-chiavi.txt>  cancella dal bucket privato le chiavi elencate (una per riga)
+//   node scripts/r2.mjs prune [--yes]                    elenca (con --yes cancella) le varianti che il sito non usa più
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AwsClient } from 'aws4fetch';
+import { jpegWidths, variantName } from './images-lib.mjs';
 
 export const PHOTO_BUCKET = 'ao-gallery-photo'; // pubblico, servito da https://img.albertorsini.it
 export const ORIGINALS_BUCKET = 'ao-gallery-originals'; // privato: originali (<id>.jpg) e foto in arrivo (inbox/)
@@ -83,6 +85,21 @@ export async function uploadOriginal(file, id) {
   await putObject(ORIGINALS_BUCKET, `${id}.jpg`, await readFile(file), { contentType: 'image/jpeg' });
 }
 
+// Nomi delle varianti usate dal sito: tutte le foto di content/photos.json, con le misure di images/manifest.json
+async function usedVariants() {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const manifest = JSON.parse(await readFile(join(root, 'images/manifest.json'), 'utf8'));
+  const { photos } = JSON.parse(await readFile(join(root, 'content/photos.json'), 'utf8'));
+  const used = new Set();
+  for (const { id } of photos) {
+    const m = manifest[id];
+    if (!m) throw new Error(`${id} non è in images/manifest.json`);
+    for (const w of m.widths) ['avif', 'webp'].forEach((ext) => used.add(variantName(id, w, ext, m.v)));
+    for (const w of jpegWidths(m)) used.add(variantName(id, w, 'jpg', m.v));
+  }
+  return used;
+}
+
 // Esecuzione da riga di comando
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, arg] = process.argv.slice(2);
@@ -101,8 +118,20 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const keys = (await readFile(arg, 'utf8')).split('\n').filter((k) => k.startsWith(INBOX_PREFIX));
       for (const key of keys) await deleteObject(ORIGINALS_BUCKET, key);
       console.error(`Cancellate ${keys.length} foto da ${INBOX_PREFIX}`);
+    } else if (command === 'prune') {
+      const used = await usedVariants();
+      const keys = await listKeys(PHOTO_BUCKET);
+      const missing = [...used].filter((k) => !keys.includes(k));
+      if (missing.length) throw new Error(`Mancano su R2 ${missing.length} varianti usate dal sito (es. ${missing[0]}): non cancello niente`);
+      const unused = keys.filter((k) => !used.has(k));
+      console.log(`${keys.length} file su R2, ${used.size} usati dal sito, ${unused.length} non usati`);
+      for (const key of unused) {
+        if (arg === '--yes') await deleteObject(PHOTO_BUCKET, key);
+        console.log(`${arg === '--yes' ? 'cancellato' : 'da cancellare'}: ${key}`);
+      }
+      if (arg !== '--yes' && unused.length) console.log('Nessun file cancellato: per cancellarli ripeti con --yes');
     } else {
-      console.error('Uso: node scripts/r2.mjs upload-dir <cartella> | pull-inbox <cartella> | delete-inbox <elenco.txt>');
+      console.error('Uso: node scripts/r2.mjs upload-dir <cartella> | pull-inbox <cartella> | delete-inbox <elenco.txt> | prune [--yes]');
       process.exit(1);
     }
   } catch (e) {

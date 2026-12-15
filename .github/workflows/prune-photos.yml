@@ -1,0 +1,35 @@
+# Pulizia di R2: cancella dal bucket pubblico le varianti che il sito non usa più (foto sostituite o tolte).
+# Si avvia a mano da Actions. Senza la spunta "cancella" mostra solo l'elenco dei file.
+# Si ferma senza cancellare niente se manca su R2 anche una sola variante usata dal sito.
+name: Pulizia foto su R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      cancella:
+        description: Cancella davvero i file non usati (senza spunta mostra solo l'elenco)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest # mai insieme a "Foto da Lightroom", che carica file nuovi
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Varianti non usate
+        env:
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: node scripts/r2.mjs prune ${{ inputs.cancella && '--yes' || '' }}
