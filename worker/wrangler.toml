@@ -3,6 +3,9 @@
 name = "ao-gallery-upload"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+# indirizzo: https://ao-gallery-upload.albertorsini.workers.dev (usato dal Comando Rapido); niente indirizzi di anteprima
+workers_dev = true
+preview_urls = false
 
 [vars]
 GITHUB_REPO = "orsinialberto/ao-gallery"
