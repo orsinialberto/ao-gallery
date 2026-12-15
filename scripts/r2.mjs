@@ -130,6 +130,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         console.log(`${arg === '--yes' ? 'cancellato' : 'da cancellare'}: ${key}`);
       }
       if (arg !== '--yes' && unused.length) console.log('Nessun file cancellato: per cancellarli ripeti con --yes');
+      // bucket privato: solo un riepilogo, non cancella niente
+      const { photos } = JSON.parse(await readFile(fileURLToPath(new URL('../content/photos.json', import.meta.url)), 'utf8'));
+      const ids = new Set(photos.map((x) => x.id)), orig = await listKeys(ORIGINALS_BUCKET);
+      const inbox = orig.filter((k) => k.startsWith(INBOX_PREFIX)), other = orig.filter((k) => !k.startsWith(INBOX_PREFIX));
+      const extra = other.filter((k) => !ids.has(k.replace(/\.jpg$/, '')));
+      console.log(`${ORIGINALS_BUCKET}: ${orig.length} file, ${other.length - extra.length} originali di foto del sito, ${inbox.length} in ${INBOX_PREFIX}, ${extra.length} altri`);
+      for (const k of [...inbox, ...extra]) console.log(`  ${k}`);
     } else {
       console.error('Uso: node scripts/r2.mjs upload-dir <cartella> | pull-inbox <cartella> | delete-inbox <elenco.txt> | prune [--yes]');
       process.exit(1);
