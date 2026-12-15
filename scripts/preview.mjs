@@ -1,4 +1,5 @@
 // Anteprima locale statica di site/ (zero dipendenze). Uso: npm run preview [-- porta]
+// Per provarla da telefono o tablet sulla stessa rete Wi-Fi: HOST=0.0.0.0 npm run preview
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
@@ -21,4 +22,4 @@ createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(page);
   }
-}).listen(port, '127.0.0.1', () => console.log(`Anteprima: http://127.0.0.1:${port}/`));
+}).listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Anteprima: http://${process.env.HOST || '127.0.0.1'}:${port}/`));
