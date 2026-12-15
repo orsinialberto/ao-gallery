@@ -1,0 +1,110 @@
+// Accesso ai bucket Cloudflare R2 (API compatibile S3, firmata con aws4fetch).
+// Credenziali dalle variabili d'ambiente R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+// (su GitHub: variabile e segreti del repository; in locale: file .env, mai nel repository).
+//
+// Uso da riga di comando:
+//   node scripts/r2.mjs upload-dir <cartella>             carica tutti i file della cartella nel bucket delle foto
+//   node scripts/r2.mjs pull-inbox <cartella>             scarica le foto in arrivo (inbox/) e stampa le loro chiavi
+//   node scripts/r2.mjs delete-inbox <elenco-chiavi.txt>  cancella dal bucket privato le chiavi elencate (una per riga)
+import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { basename, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { AwsClient } from 'aws4fetch';
+
+export const PHOTO_BUCKET = 'ao-gallery-photo'; // pubblico, servito da https://img.albertorsini.it
+export const ORIGINALS_BUCKET = 'ao-gallery-originals'; // privato: originali (<id>.jpg) e foto in arrivo (inbox/)
+export const INBOX_PREFIX = 'inbox/';
+
+const TYPES = { '.avif': 'image/avif', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
+// i nomi delle varianti cambiano quando cambia la foto: il browser può tenerle in cache per sempre
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+
+let client, endpoint;
+function connect() {
+  if (client) return;
+  const { R2_ACCOUNT_ID: account, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = process.env;
+  if (!account || !accessKeyId || !secretAccessKey) {
+    throw new Error('Mancano le credenziali di R2: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY');
+  }
+  client = new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region: 'auto' });
+  endpoint = `https://${account}.r2.cloudflarestorage.com`;
+}
+
+const objectUrl = (bucket, key) => `${endpoint}/${bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
+
+async function call(method, url, init = {}) {
+  connect();
+  const res = await client.fetch(url, { method, ...init });
+  if (!res.ok) throw new Error(`R2 ${method} ${url.replace(endpoint, '')}: ${res.status} ${await res.text()}`);
+  return res;
+}
+
+export async function putObject(bucket, key, body, { contentType, cacheControl } = {}) {
+  const headers = { 'Content-Type': contentType || TYPES[extname(key).toLowerCase()] || 'application/octet-stream' };
+  if (cacheControl) headers['Cache-Control'] = cacheControl;
+  await call('PUT', objectUrl(bucket, key), { body, headers });
+}
+
+export async function getObject(bucket, key) {
+  return Buffer.from(await (await call('GET', objectUrl(bucket, key))).arrayBuffer());
+}
+
+export async function deleteObject(bucket, key) {
+  await call('DELETE', objectUrl(bucket, key));
+}
+
+const unescapeXml = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+
+export async function listKeys(bucket, prefix = '') {
+  connect();
+  const keys = [];
+  let token;
+  do {
+    const url = new URL(`${endpoint}/${bucket}`);
+    url.searchParams.set('list-type', '2');
+    url.searchParams.set('prefix', prefix);
+    if (token) url.searchParams.set('continuation-token', token);
+    const xml = await (await call('GET', url.toString())).text();
+    for (const [, key] of xml.matchAll(/<Key>([\s\S]*?)<\/Key>/g)) keys.push(unescapeXml(key));
+    token = /<IsTruncated>true<\/IsTruncated>/.test(xml) ? unescapeXml(xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/)[1]) : undefined;
+  } while (token);
+  return keys;
+}
+
+// Variante pubblica di una foto (AVIF, WebP o JPEG), con cache lunga
+export async function uploadVariant(file) {
+  await putObject(PHOTO_BUCKET, basename(file), await readFile(file), { cacheControl: IMMUTABLE });
+}
+
+// Originale di una foto, nel bucket privato: serve per rigenerare le varianti in futuro
+export async function uploadOriginal(file, id) {
+  await putObject(ORIGINALS_BUCKET, `${id}.jpg`, await readFile(file), { contentType: 'image/jpeg' });
+}
+
+// Esecuzione da riga di comando
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [command, arg] = process.argv.slice(2);
+  try {
+    if (command === 'upload-dir' && arg) {
+      const files = (await readdir(arg)).filter((f) => TYPES[extname(f).toLowerCase()]).sort();
+      for (const f of files) await uploadVariant(join(arg, f));
+      console.log(`Caricati ${files.length} file in ${PHOTO_BUCKET}`);
+    } else if (command === 'pull-inbox' && arg) {
+      const keys = (await listKeys(ORIGINALS_BUCKET, INBOX_PREFIX)).filter((k) => k !== INBOX_PREFIX);
+      for (const key of keys) {
+        await writeFile(join(arg, basename(key)), await getObject(ORIGINALS_BUCKET, key));
+        console.log(key); // stdout: le chiavi scaricate, una per riga (servono a delete-inbox)
+      }
+    } else if (command === 'delete-inbox' && arg) {
+      const keys = (await readFile(arg, 'utf8')).split('\n').filter((k) => k.startsWith(INBOX_PREFIX));
+      for (const key of keys) await deleteObject(ORIGINALS_BUCKET, key);
+      console.error(`Cancellate ${keys.length} foto da ${INBOX_PREFIX}`);
+    } else {
+      console.error('Uso: node scripts/r2.mjs upload-dir <cartella> | pull-inbox <cartella> | delete-inbox <elenco.txt>');
+      process.exit(1);
+    }
+  } catch (e) {
+    console.error(e.message);
+    process.exit(1);
+  }
+}

@@ -11,6 +11,7 @@
     "check": "node scripts/check.mjs"
   },
   "devDependencies": {
+    "aws4fetch": "1.0.20",
     "sharp": "0.35.5"
   }
 }
