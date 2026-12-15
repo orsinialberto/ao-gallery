@@ -51,7 +51,9 @@
 /* Stampa — script.js · visore "focus" (comportamento della pagina focus di gregorcollienne.com):
    foto grande al centro, colonna di miniature a sinistra; la rotella scorre colonna e foto insieme.
    Scorrimento ammorbidito, miniatura più vicina al centro = foto attiva, onda quadratica sulle miniature vicine,
-   ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere. */
+   ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere.
+   Clic o tocco sulla foto grande (o tasto F): tutto schermo, senza miniature né didascalia; di nuovo (o Esc) per uscire.
+   Dove il browser lo permette usa il vero tutto schermo; su iPhone la foto occupa tutta la finestra. */
 (() => {
   const figs = [...document.querySelectorAll('#s02-griglia .ph')];
   if (!figs.length) return;
@@ -80,11 +82,14 @@
     });
     document.body.append(lb);
     lb.querySelector('.lb-x').addEventListener('click', close);
+    focus.addEventListener('click', () => setFull(!lb.classList.contains('full')));
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     lb.addEventListener('wheel', onWheel, { passive: false });
     lb.addEventListener('touchstart', onTouchStart, { passive: true });
     lb.addEventListener('touchmove', onTouchMove, { passive: false });
     lb.addEventListener('touchend', onTouchEnd, { passive: true });
-    addEventListener('resize', () => { if (lb.classList.contains('open')) { measure(); placeCap(); } });
+    addEventListener('resize', () => { if (lb.classList.contains('open')) { measure(); if (active >= 0) cur = target = centerOf(active); placeCap(); } }); // anche entrando/uscendo dal tutto schermo: resta la stessa foto
     addEventListener('keydown', onKey);
   };
 
@@ -92,7 +97,7 @@
     const k = (n + N) % N, s = slides[k];
     if (s.firstChild) return;
     const pic = figs[k].querySelector('picture').cloneNode(true);
-    pic.querySelectorAll('[sizes]').forEach((e) => e.setAttribute('sizes', '80vw'));
+    pic.querySelectorAll('[sizes]').forEach((e) => e.setAttribute('sizes', '100vw')); // anche a tutto schermo
     const img = pic.querySelector('img'); img.removeAttribute('loading'); img.removeAttribute('fetchpriority'); img.draggable = false;
     s.append(pic);
   };
@@ -158,10 +163,27 @@
     lb.focus({ preventScroll: true }); // niente anello sulla X all'apertura
   };
   const close = () => {
+    setFull(false);
     lb.classList.remove('open'); document.documentElement.style.overflow = '';
     introT = setTimeout(() => { cancelAnimationFrame(raf); lb.classList.remove('in'); }, 500);
     if (opener) opener.focus({ preventScroll: true });
   };
+
+  // tutto schermo: la classe "full" nasconde miniature, didascalia e X e allarga la foto a tutta la finestra
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const setFull = (on) => {
+    if (!lb || lb.classList.contains('full') === on) return;
+    lb.classList.toggle('full', on);
+    if (on) {
+      const req = lb.requestFullscreen || lb.webkitRequestFullscreen;
+      if (req) Promise.resolve(req.call(lb)).catch(() => {}); // non disponibile (iPhone): resta il tutto finestra
+    } else if (fsElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      Promise.resolve(exit.call(document)).catch(() => {});
+    }
+  };
+  // uscita dal tutto schermo con i comandi del browser (Esc, gesto di sistema): si torna al visore normale
+  function onFullscreenChange() { if (!fsElement()) setFull(false); }
 
   const clamp = (v) => Math.min(max, Math.max(min, v));
   function onWheel(e) {
@@ -184,7 +206,8 @@
   }
   function onKey(e) {
     if (!lb.classList.contains('open')) return;
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') { if (lb.classList.contains('full')) setFull(false); else close(); }
+    else if (e.key === 'f' || e.key === 'F') setFull(!lb.classList.contains('full'));
     else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(active + 1); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
     else if (e.key === 'Tab') { // il focus resta dentro la finestra
