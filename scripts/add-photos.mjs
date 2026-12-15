@@ -1,5 +1,5 @@
 // Aggiunge (o aggiorna) una o più foto esportate da Lightroom: immagini responsive, manifest ed elenco delle foto.
-// Uso: node scripts/add-photos.mjs [--done elenco.txt] foto1.jpg [foto2.jpg …]   (richiede sharp: npm i --no-save sharp)
+// Uso: node scripts/add-photos.mjs [--done elenco.txt] foto1.jpg [foto2.jpg …]   (richiede sharp: npm ci)
 // Poi: node scripts/build-html.mjs && npm run check
 //
 // - Nome della foto sul sito = nome del file senza estensione, ripulito (DSC01445.jpg -> DSC01445). Un eventuale suffisso
@@ -14,11 +14,11 @@
 import { readFile, readdir, writeFile, rm, mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeVariants, readTitles } from './images-lib.mjs';
+import { PHOTOS_DIR, makeVariants, readTitles } from './images-lib.mjs';
 
-const { default: sharp } = await import('sharp').catch(() => { console.error('Manca sharp: esegui `npm i --no-save sharp`'); process.exit(1); });
+const { default: sharp } = await import('sharp').catch(() => { console.error('Manca sharp: esegui `npm ci`'); process.exit(1); });
 const root = fileURLToPath(new URL('../', import.meta.url));
-const out = join(root, 'site/images/photos');
+const out = join(root, PHOTOS_DIR);
 const args = process.argv.slice(2);
 let doneFile;
 if (args[0] === '--done') { doneFile = args[1]; args.splice(0, 2); }

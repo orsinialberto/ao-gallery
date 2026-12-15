@@ -1,15 +1,15 @@
 // Genera le immagini responsive di site/images/photos/ da images/source/ (AVIF + WebP + JPEG, sRGB, senza EXIF).
-// Strumento di build opzionale: richiede `sharp` fuori dal repo -> `npm i --no-save sharp` (node_modules è ignorato da git).
+// Strumento di build opzionale: richiede `sharp` (devDependency, versione bloccata in package-lock.json) -> `npm ci`.
 // Rigenera solo le foto presenti in images/source/: quelle arrivate da Lightroom con "Condividi" (che non hanno l'originale
 // in locale) restano come sono, insieme alla loro voce in images/manifest.json.
 import { readdir, readFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeVariants } from './images-lib.mjs';
+import { PHOTOS_DIR, makeVariants } from './images-lib.mjs';
 
-const { default: sharp } = await import('sharp').catch(() => { console.error('Manca sharp: esegui `npm i --no-save sharp`'); process.exit(1); });
+const { default: sharp } = await import('sharp').catch(() => { console.error('Manca sharp: esegui `npm ci`'); process.exit(1); });
 const root = fileURLToPath(new URL('../', import.meta.url));
-const src = join(root, 'images/source'), out = join(root, 'site/images/photos');
+const src = join(root, 'images/source'), out = join(root, PHOTOS_DIR);
 await mkdir(out, { recursive: true });
 const manifest = JSON.parse(await readFile(join(root, 'images/manifest.json'), 'utf8').catch(() => '{}'));
 const existing = await readdir(out);

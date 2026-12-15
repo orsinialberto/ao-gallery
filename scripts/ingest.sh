@@ -23,7 +23,7 @@ if [ ${#paths[@]} -eq 0 ]; then echo "Nessuna foto in arrivo."; exit 0; fi
 
 status=0
 if [ ${#jpgs[@]} -gt 0 ]; then
-  npm i --no-save --no-audit --no-fund --loglevel=error sharp
+  npm ci --no-audit --no-fund --loglevel=error
   node scripts/add-photos.mjs --done "$work/done" "${jpgs[@]}" 2>&1 | tee "$work/log" || status=${PIPESTATUS[0]}
   # 2 = alcune foto scartate (es. senza titolo); ogni altro errore ferma tutto e lascia le foto in arrivo dove sono
   if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi

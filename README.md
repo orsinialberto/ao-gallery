@@ -12,7 +12,7 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 - `scripts/` build, check e anteprima
 - `.github/workflows/deploy.yml` deploy · `.github/workflows/ingest.yml` foto condivise da Lightroom
 
-## Comandi (Node >= 20, nessuna dipendenza)
+## Comandi (Node >= 20; il sito non ha dipendenze, gli script delle immagini usano `sharp`)
 - `npm run preview` serve `site/` su http://127.0.0.1:4173/ (`npm run preview -- 8080` per altra porta)
 - `npm run check` verifica file richiesti, coerenza di `content/photos.json` con manifest e pagina, link/asset locali, sintassi JS
 
@@ -26,7 +26,7 @@ Dopo ogni modifica: `node scripts/build-html.mjs` poi `npm run check`. Stile, sp
 **Il modo semplice: "Condividi" da Lightroom** (iPhone, iPad, Mac). Si scrivono Titolo e Didascalia in Lightroom e si condivide con il Comando Rapido "Pubblica in galleria": GitHub fa tutto il resto e pubblica. Preparazione e uso: [`docs/condividi-da-lightroom.md`](docs/condividi-da-lightroom.md).
 
 In locale, con lo stesso risultato:
-1. `npm i --no-save sharp` (serve solo qui, non è una dipendenza del repo).
+1. `npm ci` (installa `sharp`, alla versione bloccata in `package-lock.json`; serve solo per generare le immagini).
 2. `node scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini in `site/images/photos/`, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo, testo alternativo e data di scatto dai metadati). Se la foto c'è già, la sostituisce.
 3. Eventuali ritocchi a titoli, testi o date in `content/photos.json` → `node scripts/build-html.mjs` → `npm run check` → commit di `site/`, `content/` e `images/manifest.json`.
 

@@ -1,4 +1,4 @@
-# Pubblica site/ su GitHub Pages a ogni push su main, dopo i controlli (solo Node, nessuna dipendenza).
+# Pubblica site/ su GitHub Pages a ogni push su main, dopo i controlli (solo Node: il check non usa dipendenze).
 # Le immagini responsive sono già generate e committate in site/images/photos/.
 name: Deploy to GitHub Pages
 
