@@ -34,7 +34,7 @@ export async function makeVariants(sharp, file, outDir, name) {
     const r = img.clone().resize({ width: w, withoutEnlargement: true }).toColourspace('srgb').withIccProfile('srgb');
     const out = (ext) => { const f = join(outDir, variantName(name, w, ext, v)); files.push(f); return f; };
     await Promise.all([
-      r.clone().avif({ quality: 50, effort: 5 }).toFile(out('avif')),
+      r.clone().avif({ quality: 50, effort: 4 }) /* effort 4: 2–3 volte più veloce di 5, stesso peso */.toFile(out('avif')),
       r.clone().webp({ quality: 76, effort: 5 }).toFile(out('webp')),
       ...(w <= JPEG_MAX ? [r.clone().jpeg({ quality: 78, mozjpeg: true }).toFile(out('jpg'))] : []),
     ]);

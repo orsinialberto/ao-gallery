@@ -31,28 +31,47 @@ const data = JSON.parse(await readFile(join(root, 'content/photos.json'), 'utf8'
 const toId = (file) => basename(file).replace(/\.jpe?g$/i, '').replace(/__.*$/, '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
   .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 
-const done = [], failed = [];
-for (const file of args) {
-  const id = toId(file);
-  try {
-    if (!id) throw new Error('nome del file non valido');
-    const { title, alt, date } = await readTitles(sharp, file);
-    const known = data.photos.find((p) => p.id === id);
-    if (!known && !title) throw new Error('manca il Titolo: scrivilo in Lightroom (pannello Info) ed esporta includendo i metadati');
-    manifest[id] = await publishPhoto(sharp, file, id);
-    if (known) {
-      if (title) known.title = title;
-      if (alt) known.alt = alt; // senza Didascalia resta il testo alternativo che c'era
-      if (date) known.date = date;
-      console.log(`aggiornata ${id}: «${known.title}»`);
-    } else {
-      data.photos.unshift({ id, title, alt: alt || title, ...(date && { date }) });
-      console.log(`aggiunta ${id}: «${title}»`);
+// Stessa foto inviata più volte nello stesso giro: vale l'ultimo invio (il suffisso "__data" del Comando Rapido è in ordine)
+const latest = new Map();
+for (const file of [...args].sort()) latest.set(toId(file) || file, file);
+const PARALLEL = 2; // foto elaborate insieme: ognuna usa già più core, oltre 2 non si guadagna
+
+// 1) elaborazione e caricamento su R2, PARALLEL foto alla volta
+const results = [];
+const queue = [...latest.entries()];
+await Promise.all(Array.from({ length: PARALLEL }, async () => {
+  for (let next; (next = queue.shift());) {
+    const [id, file] = next, start = Date.now();
+    try {
+      if (!toId(file)) throw new Error('nome del file non valido');
+      const meta = await readTitles(sharp, file);
+      if (!data.photos.some((p) => p.id === id) && !meta.title) throw new Error('manca il Titolo: scrivilo in Lightroom (pannello Info) ed esporta includendo i metadati');
+      const entry = await publishPhoto(sharp, file, id);
+      results.push({ id, file, meta, entry, seconds: Math.round((Date.now() - start) / 1000) });
+    } catch (e) {
+      results.push({ id, file, error: e.message });
     }
-    done.push(id);
-  } catch (e) {
-    failed.push(`${basename(file)}: ${e.message}`);
   }
+}));
+
+// 2) aggiornamento di manifest ed elenco, nell'ordine dei file
+const done = [], failed = [];
+for (const [id] of latest) {
+  const r = results.find((x) => x.id === id);
+  if (r.error) { failed.push(`${basename(r.file)}: ${r.error}`); continue; }
+  const { title, alt, date } = r.meta;
+  manifest[id] = r.entry;
+  const known = data.photos.find((p) => p.id === id);
+  if (known) {
+    if (title) known.title = title;
+    if (alt) known.alt = alt; // senza Didascalia resta il testo alternativo che c'era
+    if (date) known.date = date;
+    console.log(`aggiornata ${id}: «${known.title}» (${r.seconds} s)`);
+  } else {
+    data.photos.unshift({ id, title, alt: alt || title, ...(date && { date }) });
+    console.log(`aggiunta ${id}: «${title}» (${r.seconds} s)`);
+  }
+  done.push(id);
 }
 
 const j = (x) => JSON.stringify(x);

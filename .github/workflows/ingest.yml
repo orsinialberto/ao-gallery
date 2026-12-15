@@ -10,7 +10,8 @@ permissions:
   contents: write # commit su main
   actions: write  # avvio del deploy (i push fatti dal workflow non lo avviano da soli)
 
-# più invii ravvicinati: un solo giro alla volta; ogni giro elabora tutte le foto presenti in inbox/
+# più invii ravvicinati: un solo giro alla volta e uno in coda; GitHub annulla gli altri ("cancelled", è normale):
+# il giro in coda elabora tutte le foto presenti in inbox/ quando parte
 concurrency:
   group: ingest
   cancel-in-progress: false
