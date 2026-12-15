@@ -53,7 +53,10 @@
    Scorrimento ammorbidito, miniatura più vicina al centro = foto attiva, onda quadratica sulle miniature vicine,
    ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere.
    Clic o tocco sulla foto grande (o tasto F): la foto occupa tutta la finestra del browser, su fondo scuro, senza miniature
-   né didascalia; di nuovo (o Esc) per uscire. */
+   né didascalia; di nuovo (o Esc) per uscire.
+   Zoom, solo a tutto schermo (fino a 4×): pizzico (touch e trackpad), Ctrl + rotella, doppio tocco, tasti + − 0.
+   Foto ingrandita: dito, trascinamento o scorrimento la spostano (non cambiano foto); clic o doppio tocco tornano a 1×.
+   Ingrandendo arriva la variante a piena larghezza (data-zoom), se il browser legge l'AVIF. */
 (() => {
   const figs = [...document.querySelectorAll('#s02-griglia .ph')];
   if (!figs.length) return;
@@ -61,6 +64,8 @@
   const N = figs.length;
   let lb, thumbs, focus, cap, items = [], slides = [], pos = [], mid = [], built = false, measured = '';
   let cur = 0, target = 0, min = 0, max = 0, active = -1, raf = 0, last = 0, fast = false, opener = null, introT = 0;
+  let z = 1, px = 0, py = 0; // zoom della foto attiva: scala e spostamento (px) rispetto al centro
+  const ZMAX = 4;
 
   const build = () => {
     built = true;
@@ -82,7 +87,13 @@
     });
     document.body.append(lb);
     lb.querySelector('.lb-x').addEventListener('click', close);
-    focus.addEventListener('click', () => setFull(!lb.classList.contains('full')));
+    focus.addEventListener('click', onFocusClick);
+    focus.addEventListener('pointerdown', onPointerDown);
+    // Safari su Mac: il pizzico del trackpad arriva come "gesture" (non come Ctrl + rotella). Su iPhone e iPad lo gestiscono
+    // i tocchi: qui si blocca solo lo zoom della pagina.
+    lb.addEventListener('gesturestart', onGesture);
+    lb.addEventListener('gesturechange', onGesture);
+    lb.addEventListener('gestureend', onGesture);
     lb.addEventListener('wheel', onWheel, { passive: false });
     lb.addEventListener('touchstart', onTouchStart, { passive: true });
     lb.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -100,6 +111,7 @@
     s.append(pic);
   };
   const setActive = (n) => {
+    resetZoom();
     if (active >= 0) { slides[active].classList.remove('on'); items[active].classList.remove('is-active'); }
     active = n; slides[n].classList.add('on'); items[n].classList.add('is-active');
     cap.textContent = `${String(n + 1).padStart(2, '0')} — ${figs[n].dataset.title}`;
@@ -155,7 +167,7 @@
     if (!built) build();
     opener = from; clearTimeout(introT);
     lb.classList.remove('in'); lb.classList.add('open'); document.documentElement.style.overflow = 'hidden';
-    pos.fill(0); active = -1; slides.forEach((s) => s.classList.remove('on')); items.forEach((e) => e.classList.remove('is-active'));
+    resetZoom(); pos.fill(0); active = -1; slides.forEach((s) => s.classList.remove('on')); items.forEach((e) => e.classList.remove('is-active'));
     measure(); cur = target = centerOf(n); fast = false;
     items.forEach((e, i) => e.style.setProperty('--sd', Math.abs(i - n)));
     setActive(n);
@@ -173,36 +185,171 @@
   // tutto schermo nella finestra del browser: la classe "full" nasconde miniature, didascalia e X, allarga la foto e scurisce
   // lo sfondo. Il visore si ferma sulla foto attiva: un'inerzia residua della rotella non deve portare alla foto successiva.
   const theme = document.querySelector('meta[name="theme-color"]'), themeLight = theme && theme.content;
+  const isFull = () => lb.classList.contains('full');
   const setFull = (on) => {
-    if (!lb || lb.classList.contains('full') === on) return;
+    if (!lb || isFull() === on) return;
+    resetZoom();
     if (active >= 0) { cur = target = centerOf(active); fast = false; }
     lb.classList.toggle('full', on);
     if (theme) theme.content = on ? '#141311' : themeLight; // barra di Safari e Chrome mobile dello stesso colore dello sfondo
   };
 
+  // --- zoom ---------------------------------------------------------------------------------------------------------
+  // misure della foto (contain) dentro la finestra: lo spostamento non lascia vuoti oltre i bordi della foto ingrandita
+  const box = () => {
+    const img = figs[active].querySelector('img'), r = focus.getBoundingClientRect();
+    const a = img.getAttribute('width') / img.getAttribute('height'), w = Math.min(r.width, r.height * a);
+    return { r, w, h: w / a };
+  };
+  const applyZoom = (anim) => {
+    if (active < 0) return;
+    const { r, w, h } = box(), mx = Math.max(0, (w * z - r.width) / 2), my = Math.max(0, (h * z - r.height) / 2);
+    px = Math.min(mx, Math.max(-mx, px)); py = Math.min(my, Math.max(-my, py));
+    const s = slides[active];
+    s.classList.toggle('lb-anim', !!anim && !rm.matches);
+    s.style.transform = z === 1 ? '' : `translate3d(${px}px,${py}px,0) scale(${z})`;
+    lb.classList.toggle('zoomed', z > 1);
+    if (z > 1.3) loadHi(active);
+  };
+  // zoom verso un punto dello schermo (x, y): quel punto della foto resta sotto il dito o il puntatore
+  const zoomAt = (z2, x, y, anim) => {
+    const { r } = box(), cx = x - (r.left + r.width / 2), cy = y - (r.top + r.height / 2);
+    z2 = Math.min(ZMAX, Math.max(1, z2));
+    px = cx - (cx - px) * (z2 / z); py = cy - (cy - py) * (z2 / z); z = z2;
+    if (z === 1) px = py = 0;
+    applyZoom(anim);
+  };
+  const panBy = (dx, dy) => { px += dx; py += dy; applyZoom(); };
+  function resetZoom() {
+    if (active >= 0 && slides[active]) { slides[active].style.transform = ''; slides[active].classList.remove('lb-anim'); }
+    z = 1; px = py = 0;
+    if (lb) lb.classList.remove('zoomed', 'dragging');
+  }
+  // variante a piena larghezza, sopra la foto normale: si mostra quando è pronta
+  const loadHi = (n) => {
+    const s = slides[n], url = figs[n].dataset.zoom, img = s.querySelector('picture img');
+    if (!url || s.querySelector('.lb-hi') || !img || !/\.avif$/.test(img.currentSrc)) return;
+    const hi = new Image(); hi.className = 'lb-hi'; hi.alt = ''; hi.draggable = false; hi.decoding = 'async';
+    hi.onload = () => hi.classList.add('ready'); hi.src = url; s.append(hi);
+  };
+  let quiet = 0; // ultimo evento di zoom: l'inerzia che segue non cambia foto
+  function onFocusClick(e) {
+    if (Date.now() - lastTouchEnd < 800) return; // tocchi: li gestisce onTouchEnd
+    if (dragged) { dragged = false; return; }   // fine di un trascinamento, non un clic
+    if (!isFull()) setFull(true);
+    else if (z > 1) zoomAt(1, e.clientX, e.clientY, true);
+    else setFull(false);
+  }
+  let dragged = false;
+  function onPointerDown(e) {
+    if (e.pointerType !== 'mouse' || e.button || !isFull() || z === 1) return;
+    let x = e.clientX, y = e.clientY, moved = 0;
+    lb.classList.add('dragging');
+    const move = (ev) => { moved += Math.abs(ev.clientX - x) + Math.abs(ev.clientY - y); panBy(ev.clientX - x, ev.clientY - y); x = ev.clientX; y = ev.clientY; };
+    const up = () => { lb.classList.remove('dragging'); dragged = moved > 4; removeEventListener('pointermove', move); removeEventListener('pointerup', up); };
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  }
+  let g0 = 0;
+  function onGesture(e) {
+    e.preventDefault();
+    if (touching || !isFull()) return;
+    if (e.type === 'gesturestart') g0 = z;
+    else if (e.type === 'gesturechange' && g0) zoomAt(g0 * e.scale, e.clientX, e.clientY);
+    else g0 = 0;
+    quiet = Date.now();
+  }
+
   const clamp = (v) => Math.min(max, Math.max(min, v));
   function onWheel(e) {
     e.preventDefault();
-    let d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    if (e.deltaMode === 1) d *= 16;
+    const k = e.deltaMode === 1 ? 16 : 1, full = isFull();
+    if (e.ctrlKey) { // pizzico del trackpad (Chrome, Firefox) o Ctrl + rotella: zoom, solo a tutto schermo
+      if (full) zoomAt(z * Math.exp(-e.deltaY * k * 0.01), e.clientX, e.clientY);
+      quiet = Date.now(); return;
+    }
+    if (full && z > 1) { panBy(-e.deltaX * k, -e.deltaY * k); quiet = Date.now(); return; } // foto ingrandita: la sposta
+    if (Date.now() - quiet < 400) { quiet = Date.now(); return; } // coda d'inerzia dopo lo zoom o dopo un cambio foto
+    let d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * k;
+    if (full) { // a tutto schermo: un gesto = una foto (l'inerzia che segue non ne fa scorrere altre)
+      if (Date.now() - wheelT > 400) acc = 0;
+      wheelT = Date.now(); acc += d;
+      if (Math.abs(acc) > 50) { goTo(active + Math.sign(acc)); acc = 0; quiet = Date.now(); }
+      return;
+    }
     target = clamp(target + d); fast = false;
   }
-  let tx = 0, ty = 0, vel = 0, mom = 0, touching = false;
+  let acc = 0, wheelT = 0;
+  // Tocchi. Un dito: swipe (cambia foto; a tutto schermo una foto per swipe) o, con la foto ingrandita, spostamento. Due dita (a tutto schermo): pizzico.
+  // Dopo un pizzico il dito rimasto non fa niente fino al rilascio. Un tocco quasi fermo (< 10 px) è un tocco, non uno swipe:
+  // apre il tutto schermo; a tutto schermo, un tocco esce (con la foto a 1×) e un doppio tocco ingrandisce o torna a 1×.
+  let tx = 0, ty = 0, sx = 0, sy = 0, px0 = 0, py0 = 0, vel = 0, mom = 0, touching = false, moved = false, t0 = 0, multi = false, pinch = null;
+  let lastTouchEnd = 0, lastTap = 0, tapX = 0, tapY = 0, tapT = 0;
   const GAIN = 2.2; // scorrimento da touch: la fila si muove più del dito (più veloce)
-  function onTouchStart(e) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; vel = 0; touching = true; cancelAnimationFrame(mom); }
-  function onTouchMove(e) {
-    const x = e.touches[0].clientX, y = e.touches[0].clientY, d = mq.matches ? x - tx : y - ty;
-    e.preventDefault(); target = clamp(target - d * GAIN); vel = -d * GAIN; fast = false; tx = x; ty = y;
+  const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+  function onTouchStart(e) {
+    touching = true; cancelAnimationFrame(mom); vel = 0;
+    if (e.touches.length > 1) {
+      multi = true; clearTimeout(tapT);
+      if (e.touches.length === 2 && isFull()) { const g = two(e); pinch = { ...g, z: z, px, py }; }
+      return;
+    }
+    multi = false; moved = false; t0 = Date.now();
+    tx = sx = px0 = e.touches[0].clientX; ty = sy = py0 = e.touches[0].clientY;
   }
-  function onTouchEnd() {
-    if (Math.abs(vel) < 1) { touching = false; return; }
+  function onTouchMove(e) {
+    e.preventDefault();
+    if (pinch && e.touches.length === 2) { // il punto della foto sotto le dita segue le dita
+      const g = two(e), { r } = box(), z2 = Math.min(ZMAX, Math.max(1, pinch.z * g.d / pinch.d));
+      const ox = pinch.x - (r.left + r.width / 2), oy = pinch.y - (r.top + r.height / 2);
+      px = g.x - (r.left + r.width / 2) - (ox - pinch.px) * (z2 / pinch.z);
+      py = g.y - (r.top + r.height / 2) - (oy - pinch.py) * (z2 / pinch.z);
+      z = z2; if (z === 1) px = py = 0;
+      applyZoom(); return;
+    }
+    if (multi) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    if (Math.hypot(x - sx, y - sy) > 10) moved = true;
+    if (isFull() && z > 1) { panBy(x - tx, y - ty); tx = x; ty = y; return; }
+    tx = x; ty = y;
+    if (!moved || isFull()) return; // ancora un tocco; a tutto schermo lo swipe si valuta al rilascio (una foto)
+    const d = mq.matches ? x - px0 : y - py0;
+    target = clamp(target - d * GAIN); vel = -d * GAIN; fast = false; px0 = x; py0 = y;
+  }
+  function onTouchEnd(e) {
+    if (e.touches.length) { if (e.touches.length < 2) pinch = null; return; } // altre dita ancora giù
+    touching = false; lastTouchEnd = Date.now();
+    if (pinch || multi) { pinch = null; multi = false; return; }
+    if (!moved && Date.now() - t0 < 400) { if (focus.contains(e.target)) tap(sx, sy); return; }
+    if (isFull() && z > 1) return; // fine di uno spostamento: niente inerzia
+    if (isFull()) { // swipe a tutto schermo: una foto avanti (verso sinistra o verso l'alto) o indietro
+      const dx = tx - sx, dy = ty - sy, d = Math.abs(dx) > Math.abs(dy) ? dx : dy;
+      if (Math.abs(d) > 50) goTo(active + (d < 0 ? 1 : -1));
+      return;
+    }
+    if (Math.abs(vel) < 1) return;
+    touching = true;
     const step = () => { if (Math.abs(vel) < 0.5) { touching = false; return; } target = clamp(target + vel); vel *= 0.96; mom = requestAnimationFrame(step); };
     mom = requestAnimationFrame(step);
   }
+  function tap(x, y) {
+    if (!isFull()) { setFull(true); return; }
+    const now = Date.now();
+    if (now - lastTap < 300 && Math.hypot(x - tapX, y - tapY) < 40) { // doppio tocco
+      clearTimeout(tapT); lastTap = 0;
+      zoomAt(z > 1 ? 1 : 2.5, x, y, true); return;
+    }
+    lastTap = now; tapX = x; tapY = y;
+    clearTimeout(tapT); tapT = setTimeout(() => { if (z === 1) setFull(false); }, 300); // tocco singolo: esce, se non ingrandita
+  }
   function onKey(e) {
     if (!lb.classList.contains('open')) return;
-    if (e.key === 'Escape') { if (lb.classList.contains('full')) setFull(false); else close(); }
-    else if (e.key === 'f' || e.key === 'F') setFull(!lb.classList.contains('full'));
+    if (e.key === 'Escape') { if (z > 1) zoomAt(1, 0, 0, true); else if (isFull()) setFull(false); else close(); }
+    else if (e.key === 'f' || e.key === 'F') setFull(!isFull());
+    else if (isFull() && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
+      e.preventDefault();
+      const { r } = box(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      zoomAt(e.key === '0' ? 1 : e.key === '-' ? z / 1.5 : z * 1.5, cx, cy, true);
+    }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(active + 1); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
     else if (e.key === 'Tab') { // il focus resta dentro la finestra
