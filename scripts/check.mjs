@@ -4,7 +4,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { PHOTOS_URL, jpegWidths, variantUrl } from './images-lib.mjs';
+import { PHOTOS_URL, jpegWidths, variantUrl, zoomUrl } from './images-lib.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const errors = [];
@@ -57,11 +57,11 @@ for (const file of await walk(site)) {
     if (!/ alt="[^"]+"/.test(tag) || !/ width="\d+"/.test(tag) || !/ height="\d+"/.test(tag)) errors.push(`img senza alt/width/height: ${tag.slice(0, 80)}`);
 }
 
-// ogni foto ha online la variante più grande in AVIF e in JPEG (se mancano queste, mancano anche le altre)
+// ogni foto ha online la variante più grande in AVIF e in JPEG (se mancano queste, mancano anche le altre) e quella per lo zoom
 if (!process.argv.includes('--offline')) {
   const urls = data.photos.filter((p) => manifest[p.id]).flatMap(({ id }) => {
     const m = manifest[id];
-    return [variantUrl(id, m.widths.at(-1), 'avif', m.v), variantUrl(id, jpegWidths(m).at(-1), 'jpg', m.v)];
+    return [variantUrl(id, m.widths.at(-1), 'avif', m.v), variantUrl(id, jpegWidths(m).at(-1), 'jpg', m.v), zoomUrl(id, m)].filter(Boolean);
   });
   await Promise.all(urls.map(async (url) => {
     const res = await fetch(url, { method: 'HEAD' }).catch((e) => ({ ok: false, status: e.message }));

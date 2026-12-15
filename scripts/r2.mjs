@@ -96,6 +96,7 @@ async function usedVariants() {
     if (!m) throw new Error(`${id} non è in images/manifest.json`);
     for (const w of m.widths) ['avif', 'webp'].forEach((ext) => used.add(variantName(id, w, ext, m.v)));
     for (const w of jpegWidths(m)) used.add(variantName(id, w, 'jpg', m.v));
+    if (m.zoom) used.add(variantName(id, m.zoom, 'avif', m.v));
   }
   return used;
 }

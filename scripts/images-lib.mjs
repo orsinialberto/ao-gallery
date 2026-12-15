@@ -8,6 +8,9 @@ import { join } from 'node:path';
 export const WIDTHS = [480, 960, 1600, 2400, 3200];
 // Il JPEG serve solo ai browser senza AVIF e WebP: basta fino a 1600 px
 export const JPEG_MAX = 1600;
+// Variante per lo zoom: AVIF alla larghezza piena dell'originale, se è più largo di WIDTHS. Non è nel srcset:
+// il visore la scarica solo quando si ingrandisce la foto. Nel manifest: "zoom" = la sua larghezza.
+export const zoomUrl = (id, entry) => (entry.zoom ? variantUrl(id, entry.zoom, 'avif', entry.v) : undefined);
 
 // Indirizzo delle foto: bucket Cloudflare R2 "ao-gallery-photo" (vedi scripts/r2.mjs)
 export const PHOTOS_URL = 'https://img.albertorsini.it';
@@ -39,7 +42,17 @@ export async function makeVariants(sharp, file, outDir, name) {
       ...(w <= JPEG_MAX ? [r.clone().jpeg({ quality: 78, mozjpeg: true }).toFile(out('jpg'))] : []),
     ]);
   }
-  return { entry: { width: w0, height: h0, widths: ws, v }, files };
+  const entry = { width: w0, height: h0, widths: ws, v };
+  if (w0 > WIDTHS.at(-1)) { files.push(await makeZoomVariant(img, outDir, name, w0, v)); entry.zoom = w0; }
+  return { entry, files };
+}
+
+// Variante per lo zoom (vedi zoomUrl): img è l'immagine sharp già ruotata, w0 la sua larghezza
+export async function makeZoomVariant(img, outDir, name, w0, v) {
+  const f = join(outDir, variantName(name, w0, 'avif', v));
+  // effort 3: a 6000 px è 3–5 volte più veloce di 4, con un file più pesante solo dell'1–12%
+  await img.clone().toColourspace('srgb').withIccProfile('srgb').avif({ quality: 50, effort: 3 }).toFile(f);
+  return f;
 }
 
 // Titolo e didascalia scritti in Lightroom (XMP dc:title e dc:description, inclusi nell'esportazione con i metadati)

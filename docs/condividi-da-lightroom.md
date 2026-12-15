@@ -10,7 +10,8 @@ Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condivid
    **Foto da Lightroom** su GitHub.
 3. Il workflow (`.github/workflows/ingest.yml` → `scripts/ingest.sh`):
    - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo);
-   - genera AVIF e WebP a 480/960/1600/2400/3200 px e JPEG fino a 1600 px (`scripts/add-photos.mjs`), li carica nel bucket
+   - genera AVIF e WebP a 480/960/1600/2400/3200 px, JPEG fino a 1600 px e un AVIF a piena larghezza per lo zoom
+     (`scripts/add-photos.mjs`), li carica nel bucket
      pubblico **ao-gallery-photo** (servito da `https://img.albertorsini.it`) e salva l'originale in **ao-gallery-originals**;
    - aggiorna `images/manifest.json` e `content/photos.json`, legge la data di scatto, ordina le foto dalla più recente alla più
      vecchia e ricalcola la disposizione di tutto il collage secondo lo schema (coppia, coppia, singola larga, singola…);

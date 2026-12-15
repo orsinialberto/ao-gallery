@@ -9,7 +9,7 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 - `images/generated/` immagini generate + `prompts.md`
 - `mockups/stampa/` DESIGN.md e preview originali dello stile (riferimento)
 - `site/` sito di produzione (è la cartella pubblicata): `index.html` (collage), `404.html`, `style.css`, `tokens.css`, `script.js` (splash d'ingresso e visore), `sitemap.xml`, `robots.txt`, `CNAME`, favicon, font, `images/og.jpg`
-- **Foto**: su Cloudflare R2, non nel repository. Bucket pubblico `ao-gallery-photo` (servito da `https://img.albertorsini.it`: AVIF/WebP fino a 3200 px, JPEG fino a 1600 px) e bucket privato `ao-gallery-originals` (originali `<id>.jpg` e foto in arrivo in `inbox/`). Indirizzo e misure in `scripts/images-lib.mjs`, accesso in `scripts/r2.mjs`
+- **Foto**: su Cloudflare R2, non nel repository. Bucket pubblico `ao-gallery-photo` (servito da `https://img.albertorsini.it`: AVIF/WebP fino a 3200 px, JPEG fino a 1600 px, e un AVIF a piena larghezza per lo zoom, scaricato solo quando si ingrandisce) e bucket privato `ao-gallery-originals` (originali `<id>.jpg` e foto in arrivo in `inbox/`). Indirizzo e misure in `scripts/images-lib.mjs`, accesso in `scripts/r2.mjs`
 - `worker/` Worker Cloudflare che riceve le foto dal Comando Rapido
 - `scripts/` build, check e anteprima
 - `.github/workflows/deploy.yml` deploy · `.github/workflows/ingest.yml` foto condivise da Lightroom (avviato dal Worker)

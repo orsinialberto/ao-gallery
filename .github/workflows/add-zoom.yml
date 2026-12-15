@@ -1,0 +1,52 @@
+# Aggiunge la variante per lo zoom (AVIF a piena larghezza) alle foto pubblicate che non l'hanno, dagli originali su R2.
+# Si avvia a mano da Actions. Le foto nuove la ricevono già da "Foto da Lightroom": serve solo per quelle più vecchie.
+name: Aggiungi zoom alle foto
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit su main
+  actions: write  # avvio del deploy
+
+concurrency:
+  group: ingest # mai insieme a "Foto da Lightroom", che modifica gli stessi file
+  cancel-in-progress: false
+
+jobs:
+  zoom:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Crea e carica le varianti per lo zoom, poi pubblica
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          status=0
+          node scripts/add-zoom.mjs || status=$?
+          # 2 = alcune foto senza zoom (vedi sopra): le altre si pubblicano lo stesso
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+          export CONTACT_EMAIL="${CONTACT_EMAIL:-$(grep -o 'mailto:[^"]*' site/index.html | head -1 | cut -c8-)}"
+          node scripts/build-html.mjs
+          npm run check
+          git add images/manifest.json site
+          if ! git diff --cached --quiet; then
+            git commit -q -m "feat: variante per lo zoom delle foto"
+            git pull -q --rebase origin main
+            git push -q origin HEAD:main
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/dispatches" -f ref=main
+          fi
+          exit "$status"
