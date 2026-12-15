@@ -52,14 +52,14 @@
    foto grande al centro, colonna di miniature a sinistra; la rotella scorre colonna e foto insieme.
    Scorrimento ammorbidito, miniatura più vicina al centro = foto attiva, onda quadratica sulle miniature vicine,
    ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere.
-   Clic o tocco sulla foto grande (o tasto F): tutto schermo, senza miniature né didascalia; di nuovo (o Esc) per uscire.
-   Dove il browser lo permette usa il vero tutto schermo; su iPhone la foto occupa tutta la finestra. */
+   Clic o tocco sulla foto grande (o tasto F): la foto occupa tutta la finestra del browser, su fondo scuro, senza miniature
+   né didascalia; di nuovo (o Esc) per uscire. */
 (() => {
   const figs = [...document.querySelectorAll('#s02-griglia .ph')];
   if (!figs.length) return;
   const mq = matchMedia('(max-width:768px)'), rm = matchMedia('(prefers-reduced-motion:reduce)');
   const N = figs.length;
-  let lb, thumbs, focus, cap, items = [], slides = [], pos = [], mid = [], built = false;
+  let lb, thumbs, focus, cap, items = [], slides = [], pos = [], mid = [], built = false, measured = '';
   let cur = 0, target = 0, min = 0, max = 0, active = -1, raf = 0, last = 0, fast = false, opener = null, introT = 0;
 
   const build = () => {
@@ -83,8 +83,6 @@
     document.body.append(lb);
     lb.querySelector('.lb-x').addEventListener('click', close);
     focus.addEventListener('click', () => setFull(!lb.classList.contains('full')));
-    document.addEventListener('fullscreenchange', onFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     lb.addEventListener('wheel', onWheel, { passive: false });
     lb.addEventListener('touchstart', onTouchStart, { passive: true });
     lb.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -126,6 +124,7 @@
     mid = items.map((e) => (v ? e.offsetTop + e.offsetHeight / 2 : e.offsetLeft + e.offsetWidth / 2));
     const half = (v ? innerHeight : innerWidth) / 2;
     min = mid[0] - half; max = mid[N - 1] - half;
+    measured = innerWidth + 'x' + innerHeight;
     target = Math.min(max, Math.max(min, target)); cur = Math.min(max, Math.max(min, cur));
   };
   const centerOf = (n) => mid[n] - (mq.matches ? innerWidth : innerHeight) / 2;
@@ -133,6 +132,8 @@
 
   const frame = (t) => {
     const dt = Math.min(64, t - last || 16.7); last = t;
+    // la finestra ha cambiato misura (barra del browser, rotazione) prima dell'evento resize: misure nuove, stessa foto
+    if (measured !== innerWidth + 'x' + innerHeight) { measure(); if (active >= 0) cur = target = centerOf(active); }
     const r = rm.matches, k = r ? 1 : (fast || touching) ? 0.12 : 0.03, f = dt / 16.667;
     cur += (target - cur) * (1 - Math.pow(1 - k, f));
     if (Math.abs(target - cur) < 0.05) { cur = target; fast = false; }
@@ -169,21 +170,15 @@
     if (opener) opener.focus({ preventScroll: true });
   };
 
-  // tutto schermo: la classe "full" nasconde miniature, didascalia e X e allarga la foto a tutta la finestra
-  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  // tutto schermo nella finestra del browser: la classe "full" nasconde miniature, didascalia e X, allarga la foto e scurisce
+  // lo sfondo. Il visore si ferma sulla foto attiva: un'inerzia residua della rotella non deve portare alla foto successiva.
+  const theme = document.querySelector('meta[name="theme-color"]'), themeLight = theme && theme.content;
   const setFull = (on) => {
     if (!lb || lb.classList.contains('full') === on) return;
+    if (active >= 0) { cur = target = centerOf(active); fast = false; }
     lb.classList.toggle('full', on);
-    if (on) {
-      const req = lb.requestFullscreen || lb.webkitRequestFullscreen;
-      if (req) Promise.resolve(req.call(lb)).catch(() => {}); // non disponibile (iPhone): resta il tutto finestra
-    } else if (fsElement()) {
-      const exit = document.exitFullscreen || document.webkitExitFullscreen;
-      Promise.resolve(exit.call(document)).catch(() => {});
-    }
+    if (theme) theme.content = on ? '#141311' : themeLight; // barra di Safari e Chrome mobile dello stesso colore dello sfondo
   };
-  // uscita dal tutto schermo con i comandi del browser (Esc, gesto di sistema): si torna al visore normale
-  function onFullscreenChange() { if (!fsElement()) setFull(false); }
 
   const clamp = (v) => Math.min(max, Math.max(min, v));
   function onWheel(e) {
