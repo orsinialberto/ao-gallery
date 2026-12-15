@@ -8,13 +8,15 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 - `images/source/` foto originali (DSC*.jpg e IMG_*.jpg/jpeg, non rinominate). **Solo locale: ignorata da git, non è nel repository**. Le foto arrivate da Lightroom con "Condividi" non hanno l'originale qui
 - `images/generated/` immagini generate + `prompts.md`
 - `mockups/stampa/` DESIGN.md e preview originali dello stile (riferimento)
-- `site/` sito di produzione (è la cartella pubblicata): `index.html` (collage), `404.html`, `style.css`, `tokens.css`, `script.js` (splash d'ingresso e visore), `sitemap.xml`, `robots.txt`, `CNAME`, favicon, font, `images/photos/` (AVIF/WebP/JPEG responsive, **generate e committate**)
+- `site/` sito di produzione (è la cartella pubblicata): `index.html` (collage), `404.html`, `style.css`, `tokens.css`, `script.js` (splash d'ingresso e visore), `sitemap.xml`, `robots.txt`, `CNAME`, favicon, font, `images/og.jpg`
+- **Foto**: su Cloudflare R2, non nel repository. Bucket pubblico `ao-gallery-photo` (servito da `https://img.albertorsini.it`: AVIF/WebP fino a 3200 px, JPEG fino a 1600 px) e bucket privato `ao-gallery-originals` (originali `<id>.jpg` e foto in arrivo in `inbox/`). Indirizzo e misure in `scripts/images-lib.mjs`, accesso in `scripts/r2.mjs`
+- `worker/` Worker Cloudflare che riceve le foto dal Comando Rapido
 - `scripts/` build, check e anteprima
-- `.github/workflows/deploy.yml` deploy · `.github/workflows/ingest.yml` foto condivise da Lightroom
+- `.github/workflows/deploy.yml` deploy · `.github/workflows/ingest.yml` foto condivise da Lightroom (avviato dal Worker)
 
 ## Comandi (Node >= 20; il sito non ha dipendenze, gli script delle immagini usano `sharp`)
 - `npm run preview` serve `site/` su http://127.0.0.1:4173/ (`npm run preview -- 8080` per altra porta)
-- `npm run check` verifica file richiesti, coerenza di `content/photos.json` con manifest e pagina, link/asset locali, sintassi JS
+- `npm run check` verifica file richiesti, coerenza di `content/photos.json` con manifest e pagina, link/asset locali, sintassi JS e che ogni foto sia online su R2 (`node scripts/check.mjs --offline` salta quest'ultimo controllo)
 
 ## Come si modifica il sito
 `site/index.html` e il blocco `/*GRID*/…/*END*/` di `site/style.css` sono **generati** da `scripts/build-html.mjs`: non modificarli a mano.
@@ -25,13 +27,13 @@ Dopo ogni modifica: `node scripts/build-html.mjs` poi `npm run check`. Stile, sp
 ## Aggiungere o cambiare foto
 **Il modo semplice: "Condividi" da Lightroom** (iPhone, iPad, Mac). Si scrivono Titolo e Didascalia in Lightroom e si condivide con il Comando Rapido "Pubblica in galleria": GitHub fa tutto il resto e pubblica. Preparazione e uso: [`docs/condividi-da-lightroom.md`](docs/condividi-da-lightroom.md).
 
-In locale, con lo stesso risultato:
-1. `npm ci` (installa `sharp`, alla versione bloccata in `package-lock.json`; serve solo per generare le immagini).
-2. `node scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini in `site/images/photos/`, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo, testo alternativo e data di scatto dai metadati). Se la foto c'è già, la sostituisce.
+In locale, con lo stesso risultato (servono le chiavi di R2 in un file `.env`, ignorato da git: `R2_ACCOUNT_ID=…`, `R2_ACCESS_KEY_ID=…`, `R2_SECRET_ACCESS_KEY=…`):
+1. `npm ci` (installa `sharp` e `aws4fetch`, alle versioni bloccate in `package-lock.json`).
+2. `node --env-file=.env scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini, le carica su R2 con l'originale, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo, testo alternativo e data di scatto dai metadati). Se la foto c'è già, la sostituisce.
 3. Eventuali ritocchi a titoli, testi o date in `content/photos.json` → `node scripts/build-html.mjs` → `npm run check` → commit di `site/`, `content/` e `images/manifest.json`.
 
-Per rigenerare tutte le immagini dagli originali: `node scripts/build-images.mjs`. Rigenera solo le foto presenti in `images/source/` e lascia com'è il resto.
-**La CI di deploy non rigenera le immagini**: pubblica solo ciò che è committato in `site/` (le genera solo il workflow "Foto da Lightroom", che poi le committa).
+Per rigenerare le immagini dagli originali in `images/source/`: `node --env-file=.env scripts/build-images.mjs` (lascia com'è il resto).
+**La CI di deploy non genera immagini**: pubblica `site/` com'è committato, dopo aver controllato che le foto siano online su R2.
 
 ## Pubblicazione
 - Ogni **push su `main`** (e ogni invio da Lightroom, tramite `ingest.yml`) avvia `.github/workflows/deploy.yml`: esegue `npm run check` e, se passa, pubblica `site/` su GitHub Pages. Se il check fallisce il sito online non cambia. Gli altri branch non avviano nulla; il workflow si può rilanciare a mano da Actions (`workflow_dispatch`).
@@ -39,6 +41,6 @@ Per rigenerare tutte le immagini dagli originali: `node scripts/build-images.mjs
 - Cronologia: `main` è stato ricreato con un solo commit per non caricare gli originali (391 MB). La cronologia completa è nei branch **locali** `archivio-sviluppo` e `archivio-main`; non vanno pubblicati.
 
 ## Note
-- Stack: sito statico HTML/CSS/JS, nessun framework, nessun tracking, nessuna risorsa esterna (font self-hosted). Il `check` rifiuta risorse esterne (i soli link cliccabili esterni sono ammessi).
+- Stack: sito statico HTML/CSS/JS, nessun framework, nessun tracking, font self-hosted. L'unica risorsa esterna sono le foto su `img.albertorsini.it` (R2, dominio proprio); il `check` rifiuta tutte le altre (i soli link cliccabili esterni sono ammessi).
 - Il check non include validazione HTML né Lighthouse.
 - Splash d'ingresso e visore a miniature sono ispirati al comportamento di gregorcollienne.com (solo il comportamento, nessun codice o asset copiato); tempi e curve in `site/script.js` e `site/style.css`.

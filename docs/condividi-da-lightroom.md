@@ -5,36 +5,51 @@ Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condivid
 
 ## Come funziona
 
-1. Il Comando Rapido carica il JPEG nella cartella `inbox/` del branch **`inbox`** del repository (API di GitHub, con un token personale).
-2. Il workflow **Foto da Lightroom** (`.github/workflows/ingest.yml` → `scripts/ingest.sh`) parte da solo e:
+1. Il Comando Rapido invia il JPEG al Worker **ao-gallery-upload** di Cloudflare (`worker/`), con un token segreto.
+2. Il Worker salva la foto nel bucket privato R2 **ao-gallery-originals**, cartella `inbox/`, e avvia il workflow
+   **Foto da Lightroom** su GitHub.
+3. Il workflow (`.github/workflows/ingest.yml` → `scripts/ingest.sh`):
    - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo);
-   - genera AVIF/WebP/JPEG a 480/960/1600 px (`scripts/add-photos.mjs`), aggiorna `images/manifest.json` e `content/photos.json`;
-   - legge la data di scatto, ordina le foto dalla più recente alla più vecchia e ricalcola la disposizione di tutto il collage secondo lo schema (coppia, coppia, singola larga, singola…);
+   - genera AVIF e WebP a 480/960/1600/2400/3200 px e JPEG fino a 1600 px (`scripts/add-photos.mjs`), li carica nel bucket
+     pubblico **ao-gallery-photo** (servito da `https://img.albertorsini.it`) e salva l'originale in **ao-gallery-originals**;
+   - aggiorna `images/manifest.json` e `content/photos.json`, legge la data di scatto, ordina le foto dalla più recente alla più
+     vecchia e ricalcola la disposizione di tutto il collage secondo lo schema (coppia, coppia, singola larga, singola…);
    - rigenera `site/index.html`, esegue `npm run check`, fa il commit su `main` e avvia **Deploy to GitHub Pages**;
    - svuota `inbox/`.
-3. Se una foto non va (manca il Titolo, oppure il formato non è JPG), le altre vengono pubblicate lo stesso. Il workflow
-   finisce in errore e GitHub ti manda un'email con il motivo: correggi in Lightroom e condividi di nuovo.
+4. Se una foto non va (manca il Titolo), le altre vengono pubblicate lo stesso. Il workflow finisce in errore e GitHub ti
+   manda un'email con il motivo: correggi in Lightroom e condividi di nuovo. Un file che non è JPG lo rifiuta subito il Worker.
+
+Nel repository vanno solo testi (titoli, misure delle foto, HTML): le immagini stanno su R2.
 
 **Il nome del file decide quale foto è.** `DSC01445.jpg` diventa la foto `DSC01445`. Se ricondividi una foto con lo stesso
 nome (per esempio dopo averla ritoccata), **sostituisce** quella pubblicata e mantiene la sua posizione nell'elenco.
 
 ## Preparazione (una volta sola)
 
-### 1. Branch `inbox`
-Dopo che queste modifiche sono su `main`: su GitHub, nella pagina del repository, apri **Branches → New branch**,
-scrivi `inbox` e crealo da `main`.
+### 1. Cloudflare R2 e GitHub
+- Bucket **ao-gallery-photo** (pubblico, dominio `img.albertorsini.it`) e **ao-gallery-originals** (privato, nessun dominio).
+- Token API di R2 con *Object Read & Write* sui due bucket.
+- Su GitHub, **Settings → Secrets and variables → Actions**: segreti `R2_ACCESS_KEY_ID` e `R2_SECRET_ACCESS_KEY`,
+  variabile `R2_ACCOUNT_ID` (solo il codice di 32 caratteri dell'indirizzo `….r2.cloudflarestorage.com`).
+- Facoltativo: variabile `CONTACT_EMAIL` (l'email del sito; senza, il workflow riusa quella già pubblicata).
 
-### 2. Email del sito (facoltativo)
-Il workflow riusa l'indirizzo già presente sul sito. Per cambiarlo: **Settings → Secrets and variables → Actions →
-Variables → New repository variable**, nome `CONTACT_EMAIL`.
-
-### 3. Token per il Comando Rapido
+### 2. Token GitHub per il Worker
 GitHub → foto profilo → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**:
 - *Repository access*: **Only select repositories** → `ao-gallery`
-- *Permissions → Repository permissions → Contents*: **Read and write** (nient'altro)
-- *Expiration*: fino a un anno; alla scadenza ne generi uno nuovo e lo sostituisci nel Comando Rapido.
+- *Permissions → Repository permissions → Actions*: **Read and write** (nient'altro)
+- *Expiration*: fino a un anno; alla scadenza ne generi uno nuovo e ripeti `secret put GITHUB_TOKEN` (punto 3).
 
-Copia il token (inizia con `github_pat_`): serve al punto successivo. Non metterlo in nessun file del repository.
+### 3. Pubblicazione del Worker (dal Mac, nella cartella del repository)
+```sh
+cd worker
+npx wrangler@4.173.1 login                        # si apre il browser: accedi a Cloudflare e autorizza
+npx wrangler@4.173.1 secret put GITHUB_TOKEN      # incolla il token del punto 2
+openssl rand -hex 32 | pbcopy                     # crea il token del Comando Rapido e lo copia negli appunti
+npx wrangler@4.173.1 secret put UPLOAD_TOKEN      # incolla (⌘V) il token appena creato
+npx wrangler@4.173.1 deploy                       # alla fine mostra l'indirizzo …workers.dev del Worker
+```
+Prima di copiare altro, incolla il token `UPLOAD_TOKEN` anche nel Comando Rapido (punto 4). Non metterlo in nessun file
+del repository. Per cambiarlo: ripeti le ultime tre righe e aggiorna il Comando Rapido.
 
 ### 4. Comando Rapido "Pubblica in galleria"
 Crealo nell'app **Comandi Rapidi** su iPhone: con iCloud arriva da solo anche su iPad e Mac.
@@ -47,32 +62,29 @@ Azioni, in ordine:
 
 1. **Ripeti con ogni elemento** in *Input comando rapido*
 2. → **Ottieni dettagli dei file**: *Nome* di *Elemento della ripetizione*
-3. → **Data corrente**, poi **Formatta data**: formato *Personalizzato* `yyyyMMdd-HHmmss`
-4. → **Testo**: `[Nome]__[Data formattata].jpg` (due trattini bassi: rendono unico il file caricato, il sito li ignora)
-5. → **Codifica URL** del testo del punto 4
-6. → **Codifica in Base64** di *Elemento della ripetizione*, *Interruzioni di riga*: **Nessuna**
-7. → **Ottieni contenuti dell'URL**
-   - URL: `https://api.github.com/repos/orsinialberto/ao-gallery/contents/inbox/[URL codificato]`
-   - Metodo: **PUT**
-   - Intestazioni: `Authorization` = `Bearer github_pat_…` (il tuo token) · `Accept` = `application/vnd.github+json`
-   - Corpo della richiesta: **JSON** con tre campi di tipo Testo:
-     `message` = `Foto da Lightroom` · `content` = *Testo codificato in Base64* · `branch` = `inbox`
-8. **Fine ripetizione**
-9. **Mostra notifica**: `Foto inviate: online tra 2–3 minuti`
+3. → **Codifica URL** di *Nome*
+4. → **Ottieni contenuti dell'URL**
+   - URL: `https://ao-gallery-upload.<il-tuo-sottodominio>.workers.dev/upload?name=[URL codificato].jpg`
+     (l'indirizzo esatto lo stampa `wrangler deploy`)
+   - Metodo: **POST**
+   - Intestazioni: `Authorization` = `Bearer ` seguito dal token `UPLOAD_TOKEN` (uno spazio dopo `Bearer`)
+   - Corpo della richiesta: **File** → *Elemento della ripetizione*
+5. → **Mostra notifica**: *Contenuti dell'URL* (il Worker risponde, per esempio, `DSC01445 ricevuta: online tra 2–3 minuti`)
+6. **Fine ripetizione**
 
 ## Uso
 
 ### iPhone e iPad (Lightroom)
 1. Nel pannello **Info** della foto compila **Titolo** (breve, es. *Oltre la soglia*) e **Didascalia** (descrizione per
    chi non vede la foto, es. *Giardino con un ponte di mattoni visto attraverso porte di legno rosso*).
-2. Icona di condivisione → **Esporta come…**: tipo **JPG**, lato lungo circa **2560 px**, metadati inclusi
+2. Icona di condivisione → **Esporta come…**: tipo **JPG**, **dimensioni originali** (piena risoluzione), metadati inclusi
    (servono Titolo e Didascalia), **senza informazioni sulla posizione**.
 3. Nel foglio di condivisione scegli **Pubblica in galleria**. Puoi selezionare più foto insieme.
 
 ### Mac (Lightroom e Lightroom Classic)
 Su Mac Lightroom non apre il foglio di condivisione di sistema: si esporta in una cartella e poi si usa l'azione rapida.
 
-1. Crea una volta un **preset di esportazione "Galleria"**: JPEG, qualità 85–90, lato lungo **2560 px**, sRGB, metadati
+1. Crea una volta un **preset di esportazione "Galleria"**: JPEG, qualità 85–90, **senza ridimensionare** (piena risoluzione), sRGB, metadati
    *Tutto tranne info fotocamera, Camera Raw e posizione* (così include Titolo e Didascalia ma non il GPS), cartella
    per esempio `~/Pictures/Galleria`.
 2. Esporta le foto con quel preset, poi nel Finder seleziona i file → tasto destro → **Azioni rapide → Pubblica in galleria**.
@@ -109,10 +121,13 @@ Il ciclo ricontrolla la cartella finché è vuota, così le foto che Lightroom f
 Se cambi il percorso della cartella, aggiorna `dir` nello script. `Galleria/Inviate` si può svuotare quando vuoi.
 
 ## Da sapere
-- **Dimensioni**: il sito usa al massimo 1600 px. Inviare circa 2560 px basta e avanza, e tiene leggero il branch `inbox`,
-  la cui cronologia conserva i file caricati. Se un giorno vuoi ripulirlo: cancella il branch `inbox` e ricrealo da `main`.
-- **Privacy**: il repository è pubblico e i file caricati restano nella cronologia del branch `inbox`, quindi
-  esporta senza la posizione GPS. Le immagini pubblicate sul sito sono comunque prive di EXIF.
+- **Dimensioni**: esporta a piena risoluzione (Sony a6400: 6000 × 4000 px). Il sito pubblica fino a 3200 px, nitidi a tutto
+  schermo; l'originale resta privato in R2 e serve per rigenerare le varianti in futuro. Una foto esportata più piccola
+  funziona lo stesso, ma senza le varianti più grandi (il workflow lo segnala).
+- **Privacy**: le varianti pubblicate sono senza EXIF. Gli originali sono in un bucket privato; esporta comunque senza la
+  posizione GPS.
+- **Versioni vecchie**: quando sostituisci una foto, le sue varianti precedenti restano su R2 (il nome cambia a ogni versione).
+  Occupano poco spazio e si possono cancellare dalla dashboard di Cloudflare.
 - **Posto nel collage**: è automatico e si ricalcola a ogni invio. Lo schema (`SCHEMA` in `scripts/build-html.mjs`) è una
   sequenza fissa di posti; le foto li riempiono in ordine di data di scatto, dalla più recente. Le verticali vengono ristrette
   (al massimo 10 colonne da sole, 8 in coppia) per non diventare altissime. Le foto senza data (campo `date`

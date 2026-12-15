@@ -2,7 +2,7 @@
 // Uso: node scripts/build-html.mjs (dopo build-images.mjs); richiede la variabile d'ambiente CONTACT_EMAIL
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { variantUrl } from './images-lib.mjs';
+import { jpegWidths, variantUrl } from './images-lib.mjs';
 
 const EMAIL = process.env.CONTACT_EMAIL; // indirizzo dell'icona "Scrivimi una email"
 if (!EMAIL) { // ci si ferma prima di scrivere qualsiasi file, per non pubblicare un link vuoto
@@ -79,8 +79,8 @@ P.forEach(([id], i) => {
 let html = '', desk = '', mob = '';
 P.forEach(([id, alt], i) => {
   const m = manifest[id], n = i + 1, { d: [c1, c2, r1, r2], m: [m1, m2, mr1, mr2] } = place[n];
-  const set = (ext) => m.widths.map((w) => `${variantUrl(id, w, ext)} ${w}w`).join(', ');
-  const big = variantUrl(id, m.widths.at(-1), 'jpg');
+  const set = (ext) => (ext === 'jpg' ? jpegWidths(m) : m.widths).map((w) => `${variantUrl(id, w, ext, m.v)} ${w}w`).join(', ');
+  const big = variantUrl(id, jpegWidths(m).at(-1), 'jpg', m.v);
   const sizes = `(max-width:767px) ${Math.round(((m2 - m1) / 8) * 100)}vw, ${Math.round(((c2 - c1) / 24) * 100)}vw`;
   const eager = i < 4 || id === 'DSC00497';
   html += `  <figure class="ph p${n} rv" style="--d:${(0.288 + i * 0.024).toFixed(3)}s;--ar:${m.width}/${m.height}" data-title="${P[i][2]}"><a href="${big}" aria-label="Ingrandisci: ${alt}"><picture>` +

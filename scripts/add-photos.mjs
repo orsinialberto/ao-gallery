@@ -1,5 +1,6 @@
-// Aggiunge (o aggiorna) una o più foto esportate da Lightroom: immagini responsive, manifest ed elenco delle foto.
-// Uso: node scripts/add-photos.mjs [--done elenco.txt] foto1.jpg [foto2.jpg …]   (richiede sharp: npm ci)
+// Aggiunge (o aggiorna) una o più foto esportate da Lightroom: immagini responsive su R2, manifest ed elenco delle foto.
+// Uso: node scripts/add-photos.mjs [--done elenco.txt] foto1.jpg [foto2.jpg …]
+// Richiede sharp (npm ci) e le credenziali di R2 (vedi scripts/r2.mjs; in locale: node --env-file=.env …)
 // Poi: node scripts/build-html.mjs && npm run check
 //
 // - Nome della foto sul sito = nome del file senza estensione, ripulito (DSC01445.jpg -> DSC01445). Un eventuale suffisso
@@ -11,14 +12,14 @@
 // - Se la foto c'è già, la sostituisce e aggiorna titolo, testo alternativo e data solo se presenti nel file.
 // - Una foto nuova senza titolo non viene pubblicata: lo script lo segnala ed esce con codice 2.
 // - Con --done, scrive nel file indicato i nomi delle foto pubblicate (uno per riga), per il messaggio di commit.
-import { readFile, readdir, writeFile, rm, mkdir } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PHOTOS_DIR, makeVariants, readTitles } from './images-lib.mjs';
+import { readTitles } from './images-lib.mjs';
+import { publishPhoto } from './publish.mjs';
 
 const { default: sharp } = await import('sharp').catch(() => { console.error('Manca sharp: esegui `npm ci`'); process.exit(1); });
 const root = fileURLToPath(new URL('../', import.meta.url));
-const out = join(root, PHOTOS_DIR);
 const args = process.argv.slice(2);
 let doneFile;
 if (args[0] === '--done') { doneFile = args[1]; args.splice(0, 2); }
@@ -26,7 +27,6 @@ if (!args.length) { console.error('Uso: node scripts/add-photos.mjs [--done elen
 
 const manifest = JSON.parse(await readFile(join(root, 'images/manifest.json'), 'utf8'));
 const data = JSON.parse(await readFile(join(root, 'content/photos.json'), 'utf8'));
-await mkdir(out, { recursive: true });
 
 const toId = (file) => basename(file).replace(/\.jpe?g$/i, '').replace(/__.*$/, '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
   .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -39,9 +39,7 @@ for (const file of args) {
     const { title, alt, date } = await readTitles(sharp, file);
     const known = data.photos.find((p) => p.id === id);
     if (!known && !title) throw new Error('manca il Titolo: scrivilo in Lightroom (pannello Info) ed esporta includendo i metadati');
-    const old = (await readdir(out)).filter((x) => x.startsWith(id + '-'));
-    await Promise.all(old.map((x) => rm(join(out, x))));
-    manifest[id] = await makeVariants(sharp, file, out, id);
+    manifest[id] = await publishPhoto(sharp, file, id);
     if (known) {
       if (title) known.title = title;
       if (alt) known.alt = alt; // senza Didascalia resta il testo alternativo che c'era

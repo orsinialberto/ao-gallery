@@ -1,17 +1,16 @@
 # Foto condivise da Lightroom (iPhone, iPad, Mac) con il Comando Rapido "Pubblica in galleria":
-# arrivano nella cartella inbox/ del branch "inbox"; questo workflow le aggiunge al sito, fa il commit su main
-# e avvia "Deploy to GitHub Pages". Istruzioni: docs/condividi-da-lightroom.md
+# il Comando Rapido le invia al Worker (worker/), che le salva nel bucket privato R2 (inbox/) e avvia questo workflow.
+# Il workflow le pubblica su R2, fa il commit su main e avvia "Deploy to GitHub Pages". Istruzioni: docs/condividi-da-lightroom.md
 name: Foto da Lightroom
 
 on:
-  push:
-    branches: [inbox]
   workflow_dispatch:
 
 permissions:
-  contents: write # commit su main e svuotamento di inbox/
+  contents: write # commit su main
   actions: write  # avvio del deploy (i push fatti dal workflow non lo avviano da soli)
 
+# più invii ravvicinati: un solo giro alla volta; ogni giro elabora tutte le foto presenti in inbox/
 concurrency:
   group: ingest
   cancel-in-progress: false
@@ -22,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main # sempre l'ultimo main, anche se il workflow parte da un push su inbox
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -30,6 +29,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

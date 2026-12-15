@@ -6,3 +6,6 @@ dist/
 .DS_Store
 *.zip
 images/source/
+
+worker/.wrangler/
+worker/.dev.vars

@@ -1,5 +1,5 @@
 # Pubblica site/ su GitHub Pages a ogni push su main, dopo i controlli (solo Node: il check non usa dipendenze).
-# Le immagini responsive sono già generate e committate in site/images/photos/.
+# Le immagini responsive sono su Cloudflare R2 (img.albertorsini.it): il check verifica che siano online.
 name: Deploy to GitHub Pages
 
 on:

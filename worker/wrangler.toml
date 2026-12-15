@@ -1,0 +1,15 @@
+# Worker che riceve le foto dal Comando Rapido. Pubblicazione: cd worker && npx wrangler@4.173.1 deploy
+# Segreti (una volta): npx wrangler@4.173.1 secret put UPLOAD_TOKEN · npx wrangler@4.173.1 secret put GITHUB_TOKEN
+name = "ao-gallery-upload"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+GITHUB_REPO = "orsinialberto/ao-gallery"
+
+[[r2_buckets]]
+binding = "ORIGINALS"
+bucket_name = "ao-gallery-originals"
+
+[observability]
+enabled = true

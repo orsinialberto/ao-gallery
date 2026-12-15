@@ -1,33 +1,45 @@
-// Funzioni comuni a build-images.mjs (tutte le foto) e add-photos.mjs (una o più foto nuove).
+// Funzioni comuni a build-images.mjs, add-photos.mjs (creazione delle varianti), build-html.mjs e check.mjs (indirizzi).
 // Le funzioni con le immagini richiedono `sharp` (npm ci), passato come argomento.
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export const WIDTHS = [480, 960, 1600];
+// Larghezze delle varianti. 3200 px: foto nitida a tutto schermo anche su schermi grandi ad alta densità.
+export const WIDTHS = [480, 960, 1600, 2400, 3200];
+// Il JPEG serve solo ai browser senza AVIF e WebP: basta fino a 1600 px
+export const JPEG_MAX = 1600;
 
-// Dove sono le immagini responsive: cartella locale (rispetto alla radice del repository) e indirizzo usato dal sito.
-// Per spostare le foto su un altro server basta cambiare PHOTOS_URL.
-export const PHOTOS_DIR = 'site/images/photos';
-export const PHOTOS_URL = 'images/photos';
-// Nome del file di una variante: <id>-<larghezza>.<formato> (es. DSC01445-960.avif)
-export const variantName = (id, width, ext) => `${id}-${width}.${ext}`;
-export const variantUrl = (id, width, ext) => `${PHOTOS_URL}/${variantName(id, width, ext)}`;
+// Indirizzo delle foto: bucket Cloudflare R2 "ao-gallery-photo" (vedi scripts/r2.mjs)
+export const PHOTOS_URL = 'https://img.albertorsini.it';
+// Nome del file di una variante: <id>-<v>-<larghezza>.<formato> (es. DSC01445-3fa2c9d1-960.avif).
+// <v> cambia quando cambia la foto, così il browser non mostra una versione vecchia dalla cache.
+// Le foto copiate da GitHub prima di R2 non hanno <v>: <id>-<larghezza>.<formato>.
+export const variantName = (id, width, ext, v) => `${id}${v ? '-' + v : ''}-${width}.${ext}`;
+export const variantUrl = (id, width, ext, v) => `${PHOTOS_URL}/${variantName(id, width, ext, v)}`;
+// Larghezze disponibili in JPEG per una voce del manifest
+export const jpegWidths = (entry) => entry.widths.filter((w) => w <= JPEG_MAX);
 
-// Genera AVIF + WebP + JPEG (sRGB, senza EXIF) alle larghezze WIDTHS e restituisce la voce del manifest.
+// Genera AVIF + WebP (tutte le larghezze WIDTHS) e JPEG (fino a JPEG_MAX), sRGB, senza EXIF, nella cartella outDir.
+// Restituisce la voce del manifest e l'elenco dei file creati.
 export async function makeVariants(sharp, file, outDir, name) {
+  const v = createHash('sha256').update(await readFile(file)).digest('hex').slice(0, 8);
   const img = sharp(file).rotate();
   const { width, height } = await img.metadata();
   const [w0, h0] = (await sharp(await img.clone().toBuffer()).metadata()).orientation > 4 ? [height, width] : [width, height];
-  const ws = [...new Set(WIDTHS.filter((w) => w < w0))].sort((a, b) => a - b);
+  const ws = WIDTHS.filter((w) => w < w0);
   if (!ws.length) throw new Error(`${name}: immagine troppo piccola (${w0} px di larghezza, servono più di ${WIDTHS[0]} px)`);
+  if (ws.length < WIDTHS.length) console.warn(`${name}: ${w0} px di larghezza, niente varianti oltre ${ws.at(-1)} px (esporta a piena risoluzione)`);
+  const files = [];
   for (const w of ws) {
     const r = img.clone().resize({ width: w, withoutEnlargement: true }).toColourspace('srgb').withIccProfile('srgb');
+    const out = (ext) => { const f = join(outDir, variantName(name, w, ext, v)); files.push(f); return f; };
     await Promise.all([
-      r.clone().avif({ quality: 50, effort: 5 }).toFile(join(outDir, variantName(name, w, 'avif'))),
-      r.clone().webp({ quality: 76, effort: 5 }).toFile(join(outDir, variantName(name, w, 'webp'))),
-      r.clone().jpeg({ quality: 78, mozjpeg: true }).toFile(join(outDir, variantName(name, w, 'jpg'))),
+      r.clone().avif({ quality: 50, effort: 5 }).toFile(out('avif')),
+      r.clone().webp({ quality: 76, effort: 5 }).toFile(out('webp')),
+      ...(w <= JPEG_MAX ? [r.clone().jpeg({ quality: 78, mozjpeg: true }).toFile(out('jpg'))] : []),
     ]);
   }
-  return { width: w0, height: h0, widths: ws, h: ws.map((w) => Math.round((w * h0) / w0)) };
+  return { entry: { width: w0, height: h0, widths: ws, v }, files };
 }
 
 // Titolo e didascalia scritti in Lightroom (XMP dc:title e dc:description, inclusi nell'esportazione con i metadati)

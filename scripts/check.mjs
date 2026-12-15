@@ -1,8 +1,10 @@
-// Check del repository (zero dipendenze): file richiesti, elenco foto coerente, link/asset locali di site/ risolvibili, JS valido.
+// Check del repository (zero dipendenze): file richiesti, elenco foto coerente, link/asset locali di site/ risolvibili, JS valido,
+// foto raggiungibili su R2 (PHOTOS_URL). Uso: node scripts/check.mjs [--offline]   (--offline: salta il controllo delle foto online)
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { PHOTOS_URL, jpegWidths, variantUrl } from './images-lib.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const errors = [];
@@ -41,6 +43,7 @@ for (const file of await walk(site)) {
   for (const [, set] of html.matchAll(/srcset="([^"]+)"/g)) urls.push(...set.split(',').map((x) => x.trim().split(/\s+/)[0]));
   for (const url of urls) {
     if (/^(mailto:|tel:|data:|#|javascript:)/.test(url)) continue;
+    if (url.startsWith(PHOTOS_URL + '/')) continue; // foto su R2: controllate sotto
     if (/^https?:/.test(url)) { errors.push(`Risorsa esterna: ${url} in ${file.replace(root, '')}`); continue; }
     const clean = url.split('#')[0].split('?')[0];
     const path = clean.startsWith('/') ? join(site, clean) : resolve(dirname(file), clean);
@@ -52,6 +55,18 @@ for (const file of await walk(site)) {
   if (html.includes('id="s02-griglia"') && !/<button id="to-top"[^>]*aria-label="Torna in alto"[^>]*\shidden>/.test(html)) errors.push(`Freccia "torna in alto" mancante in ${file.replace(root, '')}`);
   for (const [tag] of html.matchAll(/<img\b[^>]*>/g))
     if (!/ alt="[^"]+"/.test(tag) || !/ width="\d+"/.test(tag) || !/ height="\d+"/.test(tag)) errors.push(`img senza alt/width/height: ${tag.slice(0, 80)}`);
+}
+
+// ogni foto ha online la variante più grande in AVIF e in JPEG (se mancano queste, mancano anche le altre)
+if (!process.argv.includes('--offline')) {
+  const urls = data.photos.filter((p) => manifest[p.id]).flatMap(({ id }) => {
+    const m = manifest[id];
+    return [variantUrl(id, m.widths.at(-1), 'avif', m.v), variantUrl(id, jpegWidths(m).at(-1), 'jpg', m.v)];
+  });
+  await Promise.all(urls.map(async (url) => {
+    const res = await fetch(url, { method: 'HEAD' }).catch((e) => ({ ok: false, status: e.message }));
+    if (!res.ok) errors.push(`Foto non raggiungibile (${res.status}): ${url}`);
+  }));
 }
 
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
