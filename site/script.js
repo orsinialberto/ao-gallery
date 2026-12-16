@@ -52,8 +52,8 @@
    foto grande al centro, colonna di miniature a sinistra; la rotella scorre colonna e foto insieme.
    Scorrimento ammorbidito, miniatura più vicina al centro = foto attiva, onda quadratica sulle miniature vicine,
    ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere.
-   Clic o tocco sulla foto grande (o tasto F): la foto occupa tutta la finestra del browser, su fondo scuro, senza miniature
-   né didascalia; di nuovo (o Esc) per uscire.
+   Pulsante sopra la foto, nell'angolo in basso a destra (o tasto F): la foto occupa tutta la finestra del browser, su fondo scuro, senza miniature,
+   didascalia né X; lo stesso pulsante (o Esc) per uscire. Clic e tocco sulla foto non aprono né chiudono il tutto schermo.
    Zoom, solo a tutto schermo (fino a 4×): pizzico (touch e trackpad), Ctrl + rotella, doppio tocco, tasti + − 0.
    Foto ingrandita: dito, trascinamento o scorrimento la spostano (non cambiano foto); clic o doppio tocco tornano a 1×.
    Ingrandendo arriva la variante a piena larghezza (data-zoom), se il browser legge l'AVIF. */
@@ -64,6 +64,7 @@
   const N = figs.length;
   let lb, thumbs, focus, cap, items = [], slides = [], pos = [], mid = [], built = false, measured = '';
   let cur = 0, target = 0, min = 0, max = 0, active = -1, raf = 0, last = 0, fast = false, opener = null, introT = 0;
+  let fsBtn; // pulsante del tutto schermo
   let z = 1, px = 0, py = 0; // zoom della foto attiva: scala e spostamento (px) rispetto al centro
   const ZMAX = 4;
 
@@ -71,7 +72,11 @@
     built = true;
     lb = document.createElement('div');
     lb.className = 'lb'; lb.tabIndex = -1; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Fotografie');
-    lb.innerHTML = '<button class="lb-x" type="button" aria-label="Chiudi"><i></i><i></i></button><div class="lb-focus"></div><p class="lb-cap"></p><div class="lb-thumbs"></div>';
+    lb.innerHTML = '<button class="lb-x" type="button" aria-label="Chiudi"><i></i><i></i></button><div class="lb-focus"></div>'
+      + '<button class="lb-fs" type="button" aria-label="Tutto schermo" aria-pressed="false"><svg viewBox="0 0 17 17" aria-hidden="true">'
+      + '<path class="lb-fs-on" d="M1.5 6V1.5H6M11 1.5h4.5V6M15.5 11v4.5H11M6 15.5H1.5V11"/>'
+      + '<path class="lb-fs-off" d="M6 1.5V6H1.5M15.5 6H11V1.5M11 15.5V11h4.5M1.5 11H6v4.5"/></svg></button>'
+      + '<p class="lb-cap"></p><div class="lb-thumbs"></div>'; // il pulsante viene dopo la foto: il CSS lo mostra al passaggio su di lei
     focus = lb.querySelector('.lb-focus'); thumbs = lb.querySelector('.lb-thumbs'); cap = lb.querySelector('.lb-cap');
     figs.forEach((f, n) => {
       const src = f.querySelector('picture'), img = src.querySelector('img');
@@ -87,6 +92,8 @@
     });
     document.body.append(lb);
     lb.querySelector('.lb-x').addEventListener('click', close);
+    fsBtn = lb.querySelector('.lb-fs');
+    fsBtn.addEventListener('click', () => setFull(!isFull()));
     focus.addEventListener('click', onFocusClick);
     focus.addEventListener('pointerdown', onPointerDown);
     // Safari su Mac: il pizzico del trackpad arriva come "gesture" (non come Ctrl + rotella). Su iPhone e iPad lo gestiscono
@@ -119,13 +126,17 @@
     placeCap();
   };
   // la foto (contain) è centrata nella sua area: la didascalia sale fino al suo bordo inferiore (mobile, iPad e desktop)
+  // e il pulsante del tutto schermo si posa sul suo angolo in basso a destra
   const placeCap = () => {
     if (active < 0) return;
     const img = figs[active].querySelector('img'), fw = focus.clientWidth, fh = focus.clientHeight;
-    const h = Math.min(fh, fw * img.getAttribute('height') / img.getAttribute('width'));
+    const ratio = img.getAttribute('height') / img.getAttribute('width'), h = Math.min(fh, fw * ratio), w = h / ratio;
     cap.style.transform = '';
-    const photoBottom = focus.getBoundingClientRect().top + (fh + h) / 2;
+    const fr = focus.getBoundingClientRect(), photoBottom = fr.top + (fh + h) / 2;
     cap.style.transform = `translateY(${Math.min(0, photoBottom - cap.getBoundingClientRect().top)}px)`;
+    // pulsante del tutto schermo: sopra la foto, a 12 px dal suo angolo in basso a destra
+    lb.style.setProperty('--fs-x', `${fr.left + (fw + w) / 2 - fsBtn.offsetWidth - 12}px`);
+    lb.style.setProperty('--fs-y', `${photoBottom - fsBtn.offsetHeight - 12}px`);
   };
 
   // misure: centro di ogni miniatura lungo l'asse di scorrimento (colonna su desktop, fila su mobile)
@@ -191,6 +202,7 @@
     resetZoom();
     if (active >= 0) { cur = target = centerOf(active); fast = false; }
     lb.classList.toggle('full', on);
+    fsBtn.setAttribute('aria-pressed', on); fsBtn.setAttribute('aria-label', on ? 'Esci dal tutto schermo' : 'Tutto schermo');
     if (theme) theme.content = on ? '#141311' : themeLight; // barra di Safari e Chrome mobile dello stesso colore dello sfondo
   };
 
@@ -236,9 +248,7 @@
   function onFocusClick(e) {
     if (Date.now() - lastTouchEnd < 800) return; // tocchi: li gestisce onTouchEnd
     if (dragged) { dragged = false; return; }   // fine di un trascinamento, non un clic
-    if (!isFull()) setFull(true);
-    else if (z > 1) zoomAt(1, e.clientX, e.clientY, true);
-    else setFull(false);
+    if (isFull() && z > 1) zoomAt(1, e.clientX, e.clientY, true); // foto ingrandita: torna a 1×; altrimenti il clic non fa nulla
   }
   let dragged = false;
   function onPointerDown(e) {
@@ -281,15 +291,15 @@
   let acc = 0, wheelT = 0;
   // Tocchi. Un dito: swipe (cambia foto; a tutto schermo una foto per swipe) o, con la foto ingrandita, spostamento. Due dita (a tutto schermo): pizzico.
   // Dopo un pizzico il dito rimasto non fa niente fino al rilascio. Un tocco quasi fermo (< 10 px) è un tocco, non uno swipe:
-  // apre il tutto schermo; a tutto schermo, un tocco esce (con la foto a 1×) e un doppio tocco ingrandisce o torna a 1×.
+  // a tutto schermo un doppio tocco ingrandisce o torna a 1×; il tocco singolo non fa nulla (si entra e si esce dal pulsante).
   let tx = 0, ty = 0, sx = 0, sy = 0, px0 = 0, py0 = 0, vel = 0, mom = 0, touching = false, moved = false, t0 = 0, multi = false, pinch = null;
-  let lastTouchEnd = 0, lastTap = 0, tapX = 0, tapY = 0, tapT = 0;
+  let lastTouchEnd = 0, lastTap = 0, tapX = 0, tapY = 0;
   const GAIN = 2.2; // scorrimento da touch: la fila si muove più del dito (più veloce)
   const two = (e) => { const [a, b] = e.touches; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
   function onTouchStart(e) {
     touching = true; cancelAnimationFrame(mom); vel = 0;
     if (e.touches.length > 1) {
-      multi = true; clearTimeout(tapT);
+      multi = true;
       if (e.touches.length === 2 && isFull()) { const g = two(e); pinch = { ...g, z: z, px, py }; }
       return;
     }
@@ -332,14 +342,13 @@
     mom = requestAnimationFrame(step);
   }
   function tap(x, y) {
-    if (!isFull()) { setFull(true); return; }
+    if (!isFull()) return;
     const now = Date.now();
     if (now - lastTap < 300 && Math.hypot(x - tapX, y - tapY) < 40) { // doppio tocco
-      clearTimeout(tapT); lastTap = 0;
+      lastTap = 0;
       zoomAt(z > 1 ? 1 : 2.5, x, y, true); return;
     }
     lastTap = now; tapX = x; tapY = y;
-    clearTimeout(tapT); tapT = setTimeout(() => { if (z === 1) setFull(false); }, 300); // tocco singolo: esce, se non ingrandita
   }
   function onKey(e) {
     if (!lb.classList.contains('open')) return;
@@ -353,7 +362,7 @@
     else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(active + 1); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
     else if (e.key === 'Tab') { // il focus resta dentro la finestra
-      const f = [...lb.querySelectorAll('button')], a = document.activeElement;
+      const f = [...lb.querySelectorAll('button')].filter((b) => getComputedStyle(b).visibility !== 'hidden'), a = document.activeElement; // a tutto schermo X e miniature sono nascoste
       if (e.shiftKey && a === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && a === f.at(-1)) { e.preventDefault(); f[0].focus(); }
     }
   }
