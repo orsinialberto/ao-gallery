@@ -412,3 +412,13 @@
   const mo = new MutationObserver(() => { if (!busy()) { mo.disconnect(); arm(); } });
   mo.observe(root, { attributes: true, attributeFilter: ['class'] });
 })();
+
+/* Menu "Galleria" (<details> nell'header): si chiude con un clic fuori o con Esc (il focus torna sulla voce) */
+(() => {
+  const gal = document.querySelector('.gal');
+  if (!gal) return;
+  document.addEventListener('click', (e) => { if (gal.open && !gal.contains(e.target)) gal.open = false; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && gal.open) { gal.open = false; gal.querySelector('summary').focus(); }
+  });
+})();

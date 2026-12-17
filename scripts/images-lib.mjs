@@ -55,7 +55,8 @@ export async function makeZoomVariant(img, outDir, name, w0, v) {
   return f;
 }
 
-// Titolo e didascalia scritti in Lightroom (XMP dc:title e dc:description, inclusi nell'esportazione con i metadati)
+// Titolo e didascalia scritti in Lightroom (XMP dc:title e dc:description, inclusi nell'esportazione con i metadati),
+// raccolte della galleria dalle parole chiave "galleria:<nome>" (XMP dc:subject; "galleria:Vietnam" -> tag "vietnam")
 // e data di scatto (XMP photoshop:DateCreated / exif:DateTimeOriginal / xmp:CreateDate, altrimenti EXIF), come
 // "AAAA-MM-GGTHH:MM:SS" nell'ora locale dello scatto.
 export async function readTitles(sharp, file) {
@@ -71,7 +72,10 @@ export async function readTitles(sharp, file) {
       .replace(/\s+/g, ' ').trim().replace(/'/g, '’');
     return t || undefined;
   };
-  return { title: pick('title'), alt: pick('description'), date };
+  const bag = x.match(/<dc:subject\b[^>]*>([\s\S]*?)<\/dc:subject>/)?.[1] || '';
+  const tags = [...bag.matchAll(/<rdf:li\b[^>]*>([\s\S]*?)<\/rdf:li>/g)].map((m) => m[1].trim().match(/^galleria\s*:\s*(.+)$/i)?.[1]).filter(Boolean)
+    .map((t) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')).filter(Boolean);
+  return { title: pick('title'), alt: pick('description'), date, tags: [...new Set(tags)] };
 }
 
 function readDate(x, exif) {

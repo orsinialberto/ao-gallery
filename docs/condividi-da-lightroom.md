@@ -9,13 +9,14 @@ Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condivid
 2. Il Worker salva la foto nel bucket privato R2 **ao-gallery-originals**, cartella `inbox/`, e avvia il workflow
    **Foto da Lightroom** su GitHub.
 3. Il workflow (`.github/workflows/ingest.yml` → `scripts/ingest.sh`):
-   - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo);
+   - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo)
+     e le **parole chiave** `galleria:<raccolta>` (→ raccolte della Galleria, vedi sotto);
    - genera AVIF e WebP a 480/960/1600/2400/3200 px, JPEG fino a 1600 px e un AVIF a piena larghezza per lo zoom
      (`scripts/add-photos.mjs`), li carica nel bucket
      pubblico **ao-gallery-photo** (servito da `https://img.albertorsini.it`) e salva l'originale in **ao-gallery-originals**;
    - aggiorna `images/manifest.json` e `content/photos.json`, legge la data di scatto, ordina le foto dalla più recente alla più
      vecchia e ricalcola la disposizione di tutto il collage secondo lo schema (coppia, coppia, singola larga, singola…);
-   - rigenera `site/index.html`, esegue `npm run check`, fa il commit su `main` e avvia **Deploy to GitHub Pages**;
+   - rigenera `site/index.html` e le pagine delle raccolte (`site/galleria/`), esegue `npm run check`, fa il commit su `main` e avvia **Deploy to GitHub Pages**;
    - svuota `inbox/`.
 4. Se una foto non va (manca il Titolo), le altre vengono pubblicate lo stesso. Il workflow finisce in errore e GitHub ti
    manda un'email con il motivo: correggi in Lightroom e condividi di nuovo. Un file che non è JPG lo rifiuta subito il Worker.
@@ -78,6 +79,8 @@ Azioni, in ordine:
 ### iPhone e iPad (Lightroom)
 1. Nel pannello **Info** della foto compila **Titolo** (breve, es. *Oltre la soglia*) e **Didascalia** (descrizione per
    chi non vede la foto, es. *Giardino con un ponte di mattoni visto attraverso porte di legno rosso*).
+   Per metterla in una raccolta della **Galleria** aggiungi la parola chiave `galleria:` seguita dal nome, es. `galleria:Vietnam`
+   (più raccolte: più parole chiave). Le altre parole chiave non contano.
 2. Icona di condivisione → **Esporta come…**: tipo **JPG**, **dimensioni originali** (piena risoluzione), metadati inclusi
    (servono Titolo e Didascalia), **senza informazioni sulla posizione**.
 3. Nel foglio di condivisione scegli **Pubblica in galleria**. Puoi selezionare più foto insieme.
@@ -86,7 +89,7 @@ Azioni, in ordine:
 Su Mac Lightroom non apre il foglio di condivisione di sistema: si esporta in una cartella e poi si usa l'azione rapida.
 
 1. Crea una volta un **preset di esportazione "Galleria"**: JPEG, qualità 85–90, **senza ridimensionare** (piena risoluzione), sRGB, metadati
-   *Tutto tranne info fotocamera, Camera Raw e posizione* (così include Titolo e Didascalia ma non il GPS), cartella
+   *Tutto tranne info fotocamera, Camera Raw e posizione* (così include Titolo, Didascalia e parole chiave ma non il GPS), cartella
    per esempio `~/Pictures/Galleria`.
 2. Esporta le foto con quel preset, poi nel Finder seleziona i file → tasto destro → **Azioni rapide → Pubblica in galleria**.
 
@@ -138,3 +141,9 @@ Se cambi il percorso della cartella, aggiorna `dir` nello script. `Galleria/Invi
 - **Togliere una foto**: eliminala da `content/photos.json`, poi rigenera.
 - **Se qualcosa non va**: GitHub → **Actions → Foto da Lightroom** mostra il riepilogo di ogni invio. Il workflow si può anche
   rilanciare a mano (*Run workflow*).
+
+## Raccolte della Galleria
+La parola chiave `galleria:Vietnam` mette la foto nella raccolta *vietnam* (nome in minuscolo, spazi e accenti diventano
+trattini: `galleria:Città d'acqua` → `citta-d-acqua`). Una raccolta nuova compare da sola nel menu **Galleria**, con il
+nome preso dal tag; nome e ordine nel menu si scelgono in `collections` di `content/photos.json`. Reinviare una foto già pubblicata aggiunge le raccolte nuove ma non toglie quelle che aveva: per
+toglierla da una raccolta si modifica `tags` in `content/photos.json`.

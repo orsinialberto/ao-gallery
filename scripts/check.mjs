@@ -26,6 +26,30 @@ for (const p of data.photos) {
 }
 const figures = ((await readFile(join(root, 'site/index.html'), 'utf8').catch(() => '')).match(/<figure class="ph /g) || []).length;
 if (figures !== ids.length) errors.push(`site/index.html ha ${figures} foto, content/photos.json ${ids.length}: esegui node scripts/build-html.mjs`);
+if (ids.length && !/<ul class="gal-menu"><li><a href="\/"/.test(await readFile(join(root, 'site/index.html'), 'utf8').catch(() => '')) && data.photos.some((p) => p.tags)) errors.push('Il menu Galleria non porta alla home (voce Tutte)');
+// galleria: tag validi, una pagina per raccolta con tutte e sole le sue foto, raccolta nel menu, voci di "collections" coerenti
+const slug = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const tags = new Set();
+for (const p of data.photos) {
+  if (p.tags === undefined) continue;
+  if (!Array.isArray(p.tags) || !p.tags.length || !p.tags.every((t) => typeof t === 'string' && slug.test(t))) { errors.push(`content/photos.json: tags non validi per ${p.id} (elenco di nomi minuscoli, es. ["vietnam"])`); continue; }
+  p.tags.forEach((t) => tags.add(t));
+}
+for (const c of data.collections || []) {
+  if (!slug.test(c.id || '')) errors.push(`content/photos.json: raccolta con id non valido: ${c.id}`);
+  else if (!tags.has(c.id)) errors.push(`content/photos.json: la raccolta ${c.id} non ha foto (nessuna foto con quel tag)`);
+}
+const home = await readFile(join(root, 'site/index.html'), 'utf8').catch(() => '');
+for (const t of tags) {
+  const page = await readFile(join(root, `site/galleria/${t}/index.html`), 'utf8').catch(() => '');
+  // ogni foto del collage porta alla sua variante JPEG più grande: le foto mostrate si riconoscono da quel link
+  const shown = [...page.matchAll(/<figure class="ph [^>]*><a href="([^"]+)"/g)].map((m) => m[1]).sort().join();
+  const want = data.photos.filter((p) => (p.tags || []).includes(t) && manifest[p.id])
+    .map(({ id }) => variantUrl(id, jpegWidths(manifest[id]).at(-1), 'jpg', manifest[id].v)).sort().join();
+  if (!page) errors.push(`Manca site/galleria/${t}/index.html: esegui node scripts/build-html.mjs`);
+  else if (shown !== want) errors.push(`site/galleria/${t}/index.html non mostra tutte e sole le foto con il tag ${t}: esegui node scripts/build-html.mjs`);
+  if (!home.includes(`<a href="/galleria/${t}/"`)) errors.push(`Il menu Galleria non porta alla raccolta ${t}: esegui node scripts/build-html.mjs`);
+}
 
 const site = join(root, 'site');
 for (const file of await walk(site)) {

@@ -40,6 +40,17 @@ html.splash:not(.finished) .fluid .ph{pointer-events:none}
 .nav{display:flex;align-items:center;gap:8px;list-style:none;padding:0;margin-right:-6px;color:var(--color-text-muted)}
 .nav a{display:block;padding:6px;line-height:0;color:inherit}
 .nav svg{width:24px;height:24px;display:block;stroke:currentColor;fill:none;stroke-width:.9}  /* tratto ≈1,3 px a 24 px */
+/* menu "Galleria" (prima delle icone): voce di testo alta quanto le icone, con una freccia sottile; il clic apre sotto
+   l'elenco delle raccolte, allineato a destra, su fondo pieno (passa sopra le foto). La raccolta aperta è in colore pieno */
+.gal{position:relative}
+.nav .nav-txt{display:flex;align-items:center;gap:7px;padding:6px;font-size:var(--text-base);line-height:24px;margin-right:6px;cursor:pointer;list-style:none;user-select:none;-webkit-user-select:none}
+.nav .nav-txt::-webkit-details-marker{display:none}
+.nav .chev{width:9px;height:6px;stroke-width:1;transition:transform var(--duration-fast) var(--ease-out)}
+.gal[open] .chev{transform:rotate(180deg)}
+.gal-menu{position:absolute;right:6px;top:100%;list-style:none;margin:0;padding:4px 6px 8px 16px;background:var(--color-bg);text-align:right;white-space:nowrap}
+.gal-menu a{display:block;padding:6px 0;line-height:1.1;font-size:var(--text-base)}
+.gal-menu a[aria-current]{color:var(--color-text)}
+@media (hover:hover) and (pointer:fine){.nav a,.nav .nav-txt{transition:color var(--duration-fast) var(--ease-out)}.nav a:hover,.nav .nav-txt:hover{color:var(--color-text)}}
 
 /* 02 · Griglia collage (24 col, gap 11) — 21 foto, nessun testo visibile */
 main{padding-top:var(--header-h)}
@@ -219,10 +230,13 @@ main{padding-top:var(--header-h)}
   #s03-footer{min-height:200px;padding-top:56px}
   .credit{position:static;margin-top:0;text-align:center}
   .nf h1{font-size:26.1px;line-height:30px}
+  .nav .nav-txt{font-size:14px;margin-right:0;padding:11px}
+  .gal-menu{right:0;padding:2px 11px 8px 20px}.gal-menu a{font-size:14px;padding:8px 0}  /* righe di circa 32 px: comode da toccare */
 }
 
 @media (prefers-reduced-motion:reduce){
   .rv{animation:none;opacity:1}
+  .nav .chev{transition:none}
   .lb,.lb-focus,.lb-cap,.lb-thumbs,.lb-x,.lb-thumb .lb-m,.lb-slide.lb-anim,.lb-hi,.to-top{transition:none}
   .fluid .ph.reveal-wait a{opacity:1;transform:none}
   .fluid .ph.reveal-in a{transition:none}

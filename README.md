@@ -4,11 +4,11 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 (repository https://github.com/orsinialberto/ao-gallery, pubblicato con GitHub Pages).
 
 ## Struttura
-- `brief/` brief e materiali ricevuti · `audit/` audit · `content/photos.json` elenco e ordine delle foto (titolo, testo alternativo)
+- `brief/` brief e materiali ricevuti · `audit/` audit · `content/photos.json` elenco e ordine delle foto (titolo, testo alternativo, raccolte) e raccolte della Galleria
 - `images/source/` foto originali (DSC*.jpg e IMG_*.jpg/jpeg, non rinominate). **Solo locale: ignorata da git, non è nel repository**. Le foto arrivate da Lightroom con "Condividi" non hanno l'originale qui
 - `images/generated/` immagini generate + `prompts.md`
 - `mockups/stampa/` DESIGN.md e preview originali dello stile (riferimento)
-- `site/` sito di produzione (è la cartella pubblicata): `index.html` (collage), `404.html`, `style.css`, `tokens.css`, `script.js` (splash d'ingresso e visore), `sitemap.xml`, `robots.txt`, `CNAME`, favicon, font, `images/og.jpg`
+- `site/` sito di produzione (è la cartella pubblicata): `index.html` (collage), `galleria/<raccolta>/` (una pagina per raccolta), `404.html`, `style.css`, `tokens.css`, `script.js` (splash d'ingresso e visore), `sitemap.xml`, `robots.txt`, `CNAME`, favicon, font, `images/og.jpg`
 - **Foto**: su Cloudflare R2, non nel repository. Bucket pubblico `ao-gallery-photo` (servito da `https://img.albertorsini.it`: AVIF/WebP fino a 3200 px, JPEG fino a 1600 px, e un AVIF a piena larghezza per lo zoom, scaricato solo quando si ingrandisce) e bucket privato `ao-gallery-originals` (originali `<id>.jpg` e foto in arrivo in `inbox/`). Indirizzo e misure in `scripts/images-lib.mjs`, accesso in `scripts/r2.mjs`
 - `worker/` Worker Cloudflare che riceve le foto dal Comando Rapido
 - `scripts/` build, check e anteprima
@@ -19,8 +19,13 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 - `npm run check` verifica file richiesti, coerenza di `content/photos.json` con manifest e pagina, link/asset locali, sintassi JS e che ogni foto sia online su R2 (`node scripts/check.mjs --offline` salta quest'ultimo controllo)
 
 ## Come si modifica il sito
-`site/index.html` e il blocco `/*GRID*/…/*END*/` di `site/style.css` sono **generati** da `scripts/build-html.mjs`: non modificarli a mano.
-Elenco delle foto, testi alternativi, titoli delle didascalie del visore e date di scatto (`date`) stanno in `content/photos.json`. Il collage mostra le foto dalla data di scatto più recente alla più vecchia; quelle senza data vanno in fondo, nell'ordine del file. Lo schema del collage desktop (`SCHEMA`: sequenza fissa di posti, coppia, coppia, singola larga, singola…) sta nello script: a ogni build le foto riempiono i posti in quest'ordine, quindi a ogni foto aggiunta tutta la disposizione si ricalcola e lo schema resta rispettato. Nello script anche layout mobile (`M_SPAN`), dominio (`SITE`), meta tag, 404, sitemap e robots.
+`site/index.html`, la cartella `site/galleria/` e il blocco `/*GRID*/…/*END*/` di `site/style.css` sono **generati** da `scripts/build-html.mjs`: non modificarli a mano.
+Elenco delle foto, testi alternativi, titoli delle didascalie del visore e date di scatto (`date`) stanno in `content/photos.json`.
+
+**Galleria**: ogni foto può avere `"tags": ["vietnam"]`; per ogni tag lo script genera `site/galleria/<tag>/index.html`, identica
+alla home (splash, collage con lo stesso schema, visore) ma con le sole foto con quel tag. Le raccolte sono nel menu a tendina
+**Galleria** dell'header, dopo la voce **Tutte** che riporta alla home. In `"collections"` (in cima al file) si scelgono nome (`title`) e ordine nel menu; un tag senza voce usa
+il nome del tag. La home resta il collage di tutte le foto. Con "Condividi da Lightroom" il tag arriva dalla parola chiave `galleria:<nome>`. Il collage mostra le foto dalla data di scatto più recente alla più vecchia; quelle senza data vanno in fondo, nell'ordine del file. Lo schema del collage desktop (`SCHEMA`: sequenza fissa di posti, coppia, coppia, singola larga, singola…) sta nello script: a ogni build le foto riempiono i posti in quest'ordine, quindi a ogni foto aggiunta tutta la disposizione si ricalcola e lo schema resta rispettato. Nello script anche layout mobile (`M_SPAN`), dominio (`SITE`), meta tag, 404, sitemap e robots.
 L'indirizzo dell'icona email non è scritto nello script: arriva dalla variabile d'ambiente `CONTACT_EMAIL`, da impostare sul proprio computer (senza, lo script si ferma senza scrivere nulla).
 Dopo ogni modifica: `node scripts/build-html.mjs` poi `npm run check`. Stile, splash e visore si modificano direttamente in `site/style.css` e `site/script.js`.
 
