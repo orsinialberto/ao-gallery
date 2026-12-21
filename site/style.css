@@ -66,7 +66,7 @@ main{padding-top:var(--header-h)}
 .fluid .ph img{width:100%;height:100%;object-fit:cover}
 .fluid .ph a{display:block;width:100%;height:100%;cursor:pointer}
 /*GRID*/
-#s02-griglia{grid-template-rows:repeat(261,var(--row))}
+#s02-griglia{grid-template-rows:repeat(287,var(--row))}
 .p1{grid-column:5/14;grid-row:1/11}
 .p2{grid-column:19/25;grid-row:5/11}
 .p3{grid-column:2/15;grid-row:14/26}
@@ -88,14 +88,17 @@ main{padding-top:var(--header-h)}
 .p19{grid-column:3/10;grid-row:179/186}
 .p20{grid-column:18/24;grid-row:182/188}
 .p21{grid-column:9/21;grid-row:191/202}
-.p22{grid-column:5/13;grid-row:205/213}
+.p22{grid-column:5/13;grid-row:205/211}
 .p23{grid-column:16/25;grid-row:208/217}
 .p24{grid-column:3/10;grid-row:220/227}
 .p25{grid-column:13/24;grid-row:224/234}
 .p26{grid-column:6/20;grid-row:237/250}
 .p27{grid-column:11/19;grid-row:253/261}
+.p28{grid-column:14/24;grid-row:264/274}
+.p29{grid-column:3/10;grid-row:267/274}
+.p30{grid-column:10/20;grid-row:277/287}
 @media (max-width:767px){
-  #s02-griglia{grid-template-rows:repeat(232,var(--row))}
+  #s02-griglia{grid-template-rows:repeat(257,var(--row))}
   .p1{grid-column:1/8;grid-row:1/8}
   .p2{grid-column:1/9;grid-row:10/17}
   .p3{grid-column:1/8;grid-row:19/25}
@@ -117,12 +120,15 @@ main{padding-top:var(--header-h)}
   .p19{grid-column:1/8;grid-row:159/165}
   .p20{grid-column:1/9;grid-row:167/174}
   .p21{grid-column:1/8;grid-row:176/182}
-  .p22{grid-column:1/9;grid-row:184/191}
-  .p23{grid-column:1/8;grid-row:193/199}
-  .p24{grid-column:1/9;grid-row:201/208}
-  .p25{grid-column:1/8;grid-row:210/216}
-  .p26{grid-column:1/9;grid-row:218/225}
-  .p27{grid-column:1/8;grid-row:227/233}
+  .p22{grid-column:1/9;grid-row:184/190}
+  .p23{grid-column:1/8;grid-row:192/198}
+  .p24{grid-column:1/9;grid-row:200/207}
+  .p25{grid-column:1/8;grid-row:209/215}
+  .p26{grid-column:1/9;grid-row:217/224}
+  .p27{grid-column:1/8;grid-row:226/232}
+  .p28{grid-column:1/9;grid-row:234/241}
+  .p29{grid-column:1/8;grid-row:243/249}
+  .p30{grid-column:1/9;grid-row:251/258}
 }
 /*END*/
 
