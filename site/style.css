@@ -66,7 +66,7 @@ main{padding-top:var(--header-h)}
 .fluid .ph img{width:100%;height:100%;object-fit:cover}
 .fluid .ph a{display:block;width:100%;height:100%;cursor:pointer}
 /*GRID*/
-#s02-griglia{grid-template-rows:repeat(360,var(--row))}
+#s02-griglia{grid-template-rows:repeat(378,var(--row))}
 .p1{grid-column:5/14;grid-row:1/10}
 .p2{grid-column:19/25;grid-row:5/11}
 .p3{grid-column:2/15;grid-row:14/26}
@@ -81,9 +81,9 @@ main{padding-top:var(--header-h)}
 .p12{grid-column:3/12;grid-row:100/109}
 .p13{grid-column:12/21;grid-row:112/121}
 .p14{grid-column:2/8;grid-row:116/122}
-.p15{grid-column:11/21;grid-row:125/146}
-.p16{grid-column:3/11;grid-row:149/155}
-.p17{grid-column:16/24;grid-row:152/160}
+.p15{grid-column:8/24;grid-row:125/140}
+.p16{grid-column:3/11;grid-row:143/160}
+.p17{grid-column:16/24;grid-row:146/152}
 .p18{grid-column:7/20;grid-row:163/175}
 .p19{grid-column:3/10;grid-row:178/185}
 .p20{grid-column:18/24;grid-row:181/187}
@@ -97,17 +97,18 @@ main{padding-top:var(--header-h)}
 .p28{grid-column:14/24;grid-row:263/273}
 .p29{grid-column:3/10;grid-row:266/273}
 .p30{grid-column:10/20;grid-row:276/286}
-.p31{grid-column:8/23;grid-row:289/301}
-.p32{grid-column:4/17;grid-row:304/316}
-.p33{grid-column:19/24;grid-row:307/312}
+.p31{grid-column:8/23;grid-row:289/303}
+.p32{grid-column:4/17;grid-row:306/316}
+.p33{grid-column:19/24;grid-row:309/314}
 .p34{grid-column:3/12;grid-row:319/328}
 .p35{grid-column:14/23;grid-row:323/332}
 .p36{grid-column:5/14;grid-row:335/344}
 .p37{grid-column:19/25;grid-row:339/345}
 .p38{grid-column:2/15;grid-row:348/360}
 .p39{grid-column:18/24;grid-row:351/357}
+.p40{grid-column:9/25;grid-row:363/378}
 @media (max-width:767px){
-  #s02-griglia{grid-template-rows:repeat(332,var(--row))}
+  #s02-griglia{grid-template-rows:repeat(340,var(--row))}
   .p1{grid-column:1/8;grid-row:1/7}
   .p2{grid-column:1/9;grid-row:9/16}
   .p3{grid-column:1/8;grid-row:18/24}
@@ -122,31 +123,32 @@ main{padding-top:var(--header-h)}
   .p12{grid-column:1/9;grid-row:94/101}
   .p13{grid-column:1/8;grid-row:103/109}
   .p14{grid-column:1/9;grid-row:111/118}
-  .p15{grid-column:1/7;grid-row:120/131}
-  .p16{grid-column:1/9;grid-row:133/139}
-  .p17{grid-column:1/8;grid-row:141/147}
-  .p18{grid-column:1/9;grid-row:149/156}
-  .p19{grid-column:1/8;grid-row:158/164}
-  .p20{grid-column:1/9;grid-row:166/173}
-  .p21{grid-column:1/8;grid-row:175/181}
-  .p22{grid-column:1/9;grid-row:183/190}
-  .p23{grid-column:1/8;grid-row:192/198}
-  .p24{grid-column:1/9;grid-row:200/207}
-  .p25{grid-column:1/8;grid-row:209/215}
-  .p26{grid-column:1/9;grid-row:217/224}
-  .p27{grid-column:1/8;grid-row:226/232}
-  .p28{grid-column:1/9;grid-row:234/241}
-  .p29{grid-column:1/8;grid-row:243/249}
-  .p30{grid-column:1/9;grid-row:251/258}
-  .p31{grid-column:1/8;grid-row:260/265}
-  .p32{grid-column:1/9;grid-row:267/274}
-  .p33{grid-column:1/8;grid-row:276/282}
-  .p34{grid-column:1/9;grid-row:284/291}
-  .p35{grid-column:1/8;grid-row:293/299}
-  .p36{grid-column:1/9;grid-row:301/308}
-  .p37{grid-column:1/8;grid-row:310/316}
-  .p38{grid-column:1/9;grid-row:318/325}
-  .p39{grid-column:1/8;grid-row:327/333}
+  .p15{grid-column:1/8;grid-row:120/126}
+  .p16{grid-column:3/9;grid-row:128/139}
+  .p17{grid-column:1/8;grid-row:141/146}
+  .p18{grid-column:1/9;grid-row:148/155}
+  .p19{grid-column:1/8;grid-row:157/163}
+  .p20{grid-column:1/9;grid-row:165/172}
+  .p21{grid-column:1/8;grid-row:174/180}
+  .p22{grid-column:1/9;grid-row:182/189}
+  .p23{grid-column:1/8;grid-row:191/197}
+  .p24{grid-column:1/9;grid-row:199/206}
+  .p25{grid-column:1/8;grid-row:208/214}
+  .p26{grid-column:1/9;grid-row:216/223}
+  .p27{grid-column:1/8;grid-row:225/231}
+  .p28{grid-column:1/9;grid-row:233/240}
+  .p29{grid-column:1/8;grid-row:242/248}
+  .p30{grid-column:1/9;grid-row:250/257}
+  .p31{grid-column:1/8;grid-row:259/265}
+  .p32{grid-column:1/9;grid-row:267/273}
+  .p33{grid-column:1/8;grid-row:275/281}
+  .p34{grid-column:1/9;grid-row:283/290}
+  .p35{grid-column:1/8;grid-row:292/298}
+  .p36{grid-column:1/9;grid-row:300/307}
+  .p37{grid-column:1/8;grid-row:309/315}
+  .p38{grid-column:1/9;grid-row:317/324}
+  .p39{grid-column:1/8;grid-row:326/332}
+  .p40{grid-column:1/9;grid-row:334/341}
 }
 /*END*/
 
