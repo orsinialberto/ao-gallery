@@ -11,6 +11,7 @@ Da iPhone, iPad o Mac: in Lightroom scrivi **Titolo** e **Didascalia**, condivid
 3. Il workflow (`.github/workflows/ingest.yml` → `scripts/ingest.sh`):
    - legge **Titolo** (→ titolo della didascalia nel visore) e **Didascalia** (→ testo alternativo; se manca, si usa il titolo)
      e le **parole chiave** `galleria:<raccolta>` (→ raccolte della Galleria, vedi sotto);
+   - legge i dati di scatto e il luogo (→ pulsante ⓘ del visore, vedi sotto);
    - genera AVIF e WebP a 480/960/1600/2400/3200 px, JPEG fino a 1600 px e un AVIF a piena larghezza per lo zoom
      (`scripts/add-photos.mjs`), li carica nel bucket
      pubblico **ao-gallery-photo** (servito da `https://img.albertorsini.it`) e salva l'originale in **ao-gallery-originals**;
@@ -81,15 +82,15 @@ Azioni, in ordine:
    chi non vede la foto, es. *Giardino con un ponte di mattoni visto attraverso porte di legno rosso*).
    Per metterla in una raccolta della **Galleria** aggiungi la parola chiave `galleria:` seguita dal nome, es. `galleria:Vietnam`
    (più raccolte: più parole chiave). Le altre parole chiave non contano.
-2. Icona di condivisione → **Esporta come…**: tipo **JPG**, **dimensioni originali** (piena risoluzione), metadati inclusi
-   (servono Titolo e Didascalia), **senza informazioni sulla posizione**.
+2. Icona di condivisione → **Esporta come…**: tipo **JPG**, **dimensioni originali** (piena risoluzione), **tutti i metadati
+   inclusi**, anche info fotocamera e posizione (servono Titolo, Didascalia, dati di scatto e luogo).
 3. Nel foglio di condivisione scegli **Pubblica in galleria**. Puoi selezionare più foto insieme.
 
 ### Mac (Lightroom e Lightroom Classic)
 Su Mac Lightroom non apre il foglio di condivisione di sistema: si esporta in una cartella e poi si usa l'azione rapida.
 
 1. Crea una volta un **preset di esportazione "Galleria"**: JPEG, qualità 85–90, **senza ridimensionare** (piena risoluzione), sRGB, metadati
-   *Tutto tranne info fotocamera, Camera Raw e posizione* (così include Titolo, Didascalia e parole chiave ma non il GPS), cartella
+   **Tutti i metadati**, con **Rimuovi info posizione** non selezionato (altrimenti si perdono anche i nomi di luogo e città), cartella
    per esempio `~/Pictures/Galleria`.
 2. Esporta le foto con quel preset, poi nel Finder seleziona i file → tasto destro → **Azioni rapide → Pubblica in galleria**.
 
@@ -128,8 +129,8 @@ Se cambi il percorso della cartella, aggiorna `dir` nello script. `Galleria/Invi
 - **Dimensioni**: esporta a piena risoluzione (Sony a6400: 6000 × 4000 px). Il sito pubblica fino a 3200 px, nitidi a tutto
   schermo; l'originale resta privato in R2 e serve per rigenerare le varianti in futuro. Una foto esportata più piccola
   funziona lo stesso, ma senza le varianti più grandi (il workflow lo segnala).
-- **Privacy**: le varianti pubblicate sono senza EXIF. Gli originali sono in un bucket privato; esporta comunque senza la
-  posizione GPS.
+- **Privacy**: le varianti pubblicate sono senza EXIF e il sito non legge mai le coordinate GPS: mostra solo i nomi scritti nei
+  campi del luogo. Non scrivere lì indirizzi privati. Gli originali, GPS compreso se c'è, restano in un bucket privato.
 - **Versioni vecchie**: quando sostituisci una foto, le sue varianti precedenti restano su R2 (il nome cambia a ogni versione).
   Occupano poco spazio e si possono cancellare dalla dashboard di Cloudflare.
 - **Posto nel collage**: è automatico e si ricalcola a ogni invio. Lo schema (`SCHEMA` in `scripts/build-html.mjs`) è una
@@ -141,6 +142,15 @@ Se cambi il percorso della cartella, aggiorna `dir` nello script. `Galleria/Invi
 - **Togliere una foto**: eliminala da `content/photos.json`, poi rigenera.
 - **Se qualcosa non va**: GitHub → **Actions → Foto da Lightroom** mostra il riepilogo di ogni invio. Il workflow si può anche
   rilanciare a mano (*Run workflow*).
+
+## Informazioni di scatto (pulsante ⓘ)
+Il visore mostra fotocamera, obiettivo, dimensioni, focale, tempo, diaframma, ISO e, se compilati in Lightroom, **luogo**
+(*Location*), **città**, **provincia/stato** e **paese**. I campi vuoti non compaiono. I dati stanno in `info` di
+`content/photos.json` e si possono correggere lì; ricondividendo la foto valgono di nuovo quelli di Lightroom, quindi
+conviene correggerli anche lì.
+
+Per aggiornarli **senza ricaricare le foto**: esporta i JPG in una cartella (anche piccoli, nomi originali, tutti i metadati), poi
+`node scripts/add-info.mjs <cartella>`, `node scripts/build-html.mjs` e `npm run check`.
 
 ## Raccolte della Galleria
 La parola chiave `galleria:Vietnam` mette la foto nella raccolta *vietnam* (nome in minuscolo, spazi e accenti diventano

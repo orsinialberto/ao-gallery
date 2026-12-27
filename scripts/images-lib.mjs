@@ -67,16 +67,76 @@ export async function readTitles(sharp, file) {
   const pick = (tag) => {
     const m = x.match(new RegExp(`<dc:${tag}\\b[^>]*>[\\s\\S]*?<rdf:li\\b[^>]*>([\\s\\S]*?)</rdf:li>`));
     if (!m) return undefined;
-    const t = m[1].replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
-      .replace(/\s+/g, ' ').trim().replace(/'/g, '’');
-    return t || undefined;
+    return xmpText(m[1]) || undefined;
   };
   const bag = x.match(/<dc:subject\b[^>]*>([\s\S]*?)<\/dc:subject>/)?.[1] || '';
   const tags = [...bag.matchAll(/<rdf:li\b[^>]*>([\s\S]*?)<\/rdf:li>/g)].map((m) => m[1].trim().match(/^galleria\s*:\s*(.+)$/i)?.[1]).filter(Boolean)
     .map((t) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')).filter(Boolean);
   return { title: pick('title'), alt: pick('description'), date, tags: [...new Set(tags)] };
 }
+
+// Testo di un campo XMP: entità decodificate, spazi semplici, apostrofo tipografico
+const xmpText = (t) => t.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d))
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim().replace(/'/g, '’').normalize('NFC');
+
+// Informazioni di scatto mostrate nel visore (campo "info" di content/photos.json), solo quelle presenti nel file:
+// fotocamera, obiettivo, focale (mm), tempo (s), diaframma, ISO dall'EXIF; luogo, città, provincia/stato, paese dall'XMP.
+// Le coordinate GPS non si leggono mai.
+export const INFO_KEYS = ['camera', 'lens', 'focal', 'shutter', 'aperture', 'iso', 'location', 'city', 'state', 'country'];
+export async function readInfo(sharp, file) {
+  const { xmp, exif } = await sharp(file).metadata();
+  const x = xmp ? xmp.toString('utf8') : '', e = readExif(exif);
+  const field = (tag) => { const m = x.match(new RegExp(`\\b${tag}(?:="([^"]*)"|>([^<]*)<)`)); return m ? xmpText(m[1] ?? m[2]) : undefined; };
+  const round = (n) => (n > 0 && Number.isFinite(n) ? Math.round(n * 10) / 10 : undefined);
+  const info = {
+    camera: cameraName(e[0x010f], e[0x0110]), lens: e[0xa434] || field('aux:Lens'),
+    focal: round(e[0x920a]), shutter: shutterText(e[0x829a]), aperture: round(e[0x829d]), iso: e[0x8827] || undefined,
+    location: field('Iptc4xmpCore:Location'), city: field('photoshop:City'), state: field('photoshop:State'), country: field('photoshop:Country')
+  };
+  return Object.fromEntries(INFO_KEYS.filter((k) => info[k]).map((k) => [k, info[k]]));
+}
+
+// "SONY" + "ILCE-6400A" -> "Sony ILCE-6400A"; la marca non si ripete se il modello la contiene già
+function cameraName(make = '', model = '') {
+  const brand = make.split(' ')[0], name = brand.length > 3 && brand === brand.toUpperCase() ? brand[0] + brand.slice(1).toLowerCase() : brand;
+  const rest = brand && model.toLowerCase().startsWith(brand.toLowerCase() + ' ') ? model.slice(brand.length + 1) : model;
+  return `${name} ${rest}`.trim();
+}
+
+// Tempo in secondi -> "1/160", "0.4", "2"
+function shutterText(s) {
+  if (!(s > 0) || !Number.isFinite(s)) return undefined;
+  const d = 1 / s;
+  return s < 1 && (d >= 10 || Math.abs(d - Math.round(d)) < 0.05) ? `1/${Math.round(d)}` : String(Math.round(s * 10) / 10);
+}
+
+// Campi EXIF { numero del tag: valore } dell'immagine e dello scatto (IFD0 ed ExifIFD); i dati illeggibili si saltano
+function readExif(b) {
+  const out = {};
+  if (!b) return out;
+  const o = b.toString('latin1', 0, 4) === 'Exif' ? 6 : 0, le = b.toString('latin1', o, o + 2) === 'II';
+  const u16 = (p) => (le ? b.readUInt16LE(p) : b.readUInt16BE(p)), u32 = (p) => (le ? b.readUInt32LE(p) : b.readUInt32BE(p));
+  const readIfd = (p) => {
+    for (let i = 0, n = u16(p); i < n; i++) {
+      const q = p + 2 + i * 12, type = u16(q + 2), count = u32(q + 4), at = () => o + u32(q + 8);
+      try {
+        if (type === 2) { const s = count > 4 ? at() : q + 8; out[u16(q)] = b.toString('utf8', s, s + count).replace(/\0[\s\S]*$/, '').trim(); }
+        else if (type === 3) out[u16(q)] = u16(q + 8);
+        else if (type === 4) out[u16(q)] = u32(q + 8);
+        else if (type === 5) out[u16(q)] = u32(at()) / u32(at() + 4);
+      } catch { /* campo fuori dal blocco: si salta */ }
+    }
+  };
+  try { readIfd(o + u32(o + 4)); if (out[0x8769]) readIfd(o + out[0x8769]); } catch { /* EXIF troncato */ }
+  return out;
+}
+
+// Testo di content/photos.json: una foto (o raccolta) per riga
+export const photosJson = (data) => {
+  const list = (a) => a.map((x) => '  ' + JSON.stringify(x)).join(',\n');
+  return `{\n${data.collections ? ` "collections": [\n${list(data.collections)}\n ],\n` : ''} "photos": [\n${list(data.photos)}\n ]\n}\n`;
+};
 
 function readDate(x, exif) {
   for (const tag of ['photoshop:DateCreated', 'exif:DateTimeOriginal', 'xmp:CreateDate']) {

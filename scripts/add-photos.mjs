@@ -9,6 +9,7 @@
 // - Data di scatto letta dai metadati e salvata in "date": il sito ordina le foto dalla più recente (build-html.mjs).
 // - Raccolte della galleria dalle parole chiave di Lightroom "galleria:<nome>" (es. galleria:Vietnam -> tag "vietnam"),
 //   salvate in "tags"; per una foto già presente si aggiungono a quelle che aveva (togliere un tag: a mano nel file).
+// - Informazioni di scatto (fotocamera, obiettivo, esposizione, luogo) salvate in "info" per il pulsante ⓘ del visore.
 // - Le foto nuove vanno in cima all'elenco; il posto nel collage lo calcola build-html.mjs
 //   dallo schema, ricalcolando a ogni build la disposizione di tutte le foto.
 // - Se la foto c'è già, la sostituisce e aggiorna titolo, testo alternativo e data solo se presenti nel file.
@@ -17,7 +18,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readTitles } from './images-lib.mjs';
+import { photosJson, readInfo, readTitles } from './images-lib.mjs';
 import { publishPhoto } from './publish.mjs';
 
 const { default: sharp } = await import('sharp').catch(() => { console.error('Manca sharp: esegui `npm ci`'); process.exit(1); });
@@ -46,7 +47,7 @@ await Promise.all(Array.from({ length: PARALLEL }, async () => {
     const [id, file] = next, start = Date.now();
     try {
       if (!toId(file)) throw new Error('nome del file non valido');
-      const meta = await readTitles(sharp, file);
+      const meta = { ...await readTitles(sharp, file), info: await readInfo(sharp, file) };
       if (!data.photos.some((p) => p.id === id) && !meta.title) throw new Error('manca il Titolo: scrivilo in Lightroom (pannello Info) ed esporta includendo i metadati');
       const entry = await publishPhoto(sharp, file, id);
       results.push({ id, file, meta, entry, seconds: Math.round((Date.now() - start) / 1000) });
@@ -61,25 +62,24 @@ const done = [], failed = [];
 for (const [id] of latest) {
   const r = results.find((x) => x.id === id);
   if (r.error) { failed.push(`${basename(r.file)}: ${r.error}`); continue; }
-  const { title, alt, date, tags = [] } = r.meta;
+  const { title, alt, date, tags = [], info } = r.meta, hasInfo = Object.keys(info).length > 0;
   manifest[id] = r.entry;
   const known = data.photos.find((p) => p.id === id);
   if (known) {
     if (title) known.title = title;
     if (alt) known.alt = alt; // senza Didascalia resta il testo alternativo che c'era
     if (date) known.date = date;
+    if (hasInfo) known.info = { ...known.info, ...info }; // un dato assente nel file resta com'era
     if (tags.length) known.tags = [...new Set([...(known.tags || []), ...tags])];
     console.log(`aggiornata ${id}: «${known.title}» (${r.seconds} s)`);
   } else {
-    data.photos.unshift({ id, title, alt: alt || title, ...(date && { date }), ...(tags.length && { tags }) });
+    data.photos.unshift({ id, title, alt: alt || title, ...(date && { date }), ...(tags.length && { tags }), ...(hasInfo && { info }) });
     console.log(`aggiunta ${id}: «${title}» (${r.seconds} s)`);
   }
   done.push(id);
 }
 
-const j = (x) => JSON.stringify(x);
 await writeFile(join(root, 'images/manifest.json'), JSON.stringify(manifest, null, 1));
-await writeFile(join(root, 'content/photos.json'), `{\n${data.collections ? ` "collections": [\n${data.collections.map((c) => '  ' + j(c)).join(',\n')}\n ],\n` : ''}` +
-  ` "photos": [\n${data.photos.map((p) => '  ' + j(p)).join(',\n')}\n ]\n}\n`);
+await writeFile(join(root, 'content/photos.json'), photosJson(data));
 if (doneFile) await writeFile(doneFile, done.map((id) => id + '\n').join(''));
 if (failed.length) { console.error('Non pubblicate:\n' + failed.map((f) => '- ' + f).join('\n')); process.exit(2); }

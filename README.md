@@ -16,11 +16,12 @@ Sito fotografico personale di Alberto Orsini: italiano, galleria, stile **Stampa
 
 ## Comandi (Node >= 20; il sito non ha dipendenze, gli script delle immagini usano `sharp`)
 - `npm run preview` serve `site/` su http://127.0.0.1:4173/ (`npm run preview -- 8080` per altra porta)
+- `npm test` prova la lettura dei metadati delle foto (richiede `npm ci`)
 - `npm run check` verifica file richiesti, coerenza di `content/photos.json` con manifest e pagina, link/asset locali, sintassi JS e che ogni foto sia online su R2 (`node scripts/check.mjs --offline` salta quest'ultimo controllo)
 
 ## Come si modifica il sito
 `site/index.html`, la cartella `site/galleria/` e il blocco `/*GRID*/…/*END*/` di `site/style.css` sono **generati** da `scripts/build-html.mjs`: non modificarli a mano.
-Elenco delle foto, testi alternativi, titoli delle didascalie del visore e date di scatto (`date`) stanno in `content/photos.json`.
+Elenco delle foto, testi alternativi, titoli delle didascalie del visore, date di scatto (`date`) e informazioni del pulsante ⓘ (`info`: dati di scatto e luogo) stanno in `content/photos.json`.
 
 **Galleria**: ogni foto può avere `"tags": ["vietnam"]`; per ogni tag lo script genera `site/galleria/<tag>/index.html`, identica
 alla home (splash, collage con lo stesso schema, visore) ma con le sole foto con quel tag. Le raccolte sono nel menu a tendina
@@ -36,6 +37,8 @@ In locale, con lo stesso risultato (servono le chiavi di R2 in un file `.env`, i
 1. `npm ci` (installa `sharp` e `aws4fetch`, alle versioni bloccate in `package-lock.json`).
 2. `node --env-file=.env scripts/add-photos.mjs percorso/DSC01234.jpg …`: genera le immagini, le carica su R2 con l'originale, aggiorna `images/manifest.json` e aggiunge la foto a `content/photos.json` (titolo, testo alternativo e data di scatto dai metadati). Se la foto c'è già, la sostituisce.
 3. Eventuali ritocchi a titoli, testi o date in `content/photos.json` → `node scripts/build-html.mjs` → `npm run check` → commit di `site/`, `content/` e `images/manifest.json`.
+
+Per aggiornare solo dati di scatto e luogo, senza ricaricare le foto: `node scripts/add-info.mjs <cartella di JPG>`, poi il punto 3.
 
 Per rigenerare le immagini dagli originali in `images/source/`: `node --env-file=.env scripts/build-images.mjs` (lascia com'è il resto).
 **La CI di deploy non genera immagini**: pubblica `site/` com'è committato, dopo aver controllato che le foto siano online su R2.

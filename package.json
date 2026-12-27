@@ -8,7 +8,8 @@
   },
   "scripts": {
     "preview": "node scripts/preview.mjs",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "test": "node --test scripts/images-lib.test.mjs"
   },
   "devDependencies": {
     "aws4fetch": "1.0.20",

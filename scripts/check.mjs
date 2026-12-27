@@ -4,7 +4,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { PHOTOS_URL, jpegWidths, variantUrl, zoomUrl } from './images-lib.mjs';
+import { INFO_KEYS, PHOTOS_URL, jpegWidths, variantUrl, zoomUrl } from './images-lib.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const errors = [];
@@ -23,6 +23,7 @@ for (const p of data.photos) {
   if (!manifest[p.id]) errors.push(`content/photos.json: ${p.id} non è in images/manifest.json`);
   if (!p.title || !p.alt) errors.push(`content/photos.json: ${p.id} senza titolo o testo alternativo`);
   if (p.date !== undefined && !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/.test(p.date)) errors.push(`content/photos.json: data non valida per ${p.id} (AAAA-MM-GGTHH:MM:SS)`);
+  for (const [k, v] of Object.entries(p.info || {})) if (!INFO_KEYS.includes(k) || !v) errors.push(`content/photos.json: info.${k} non valida per ${p.id}`);
 }
 const figures = ((await readFile(join(root, 'site/index.html'), 'utf8').catch(() => '')).match(/<figure class="ph /g) || []).length;
 if (figures !== ids.length) errors.push(`site/index.html ha ${figures} foto, content/photos.json ${ids.length}: esegui node scripts/build-html.mjs`);

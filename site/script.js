@@ -54,6 +54,7 @@
    ingresso a cascata. Mobile: fila di miniature in basso, swipe orizzontale. Esc o X per chiudere.
    Pulsante sopra la foto, nell'angolo in basso a destra (o tasto F): la foto occupa tutta la finestra del browser, su fondo scuro, senza miniature,
    didascalia né X; lo stesso pulsante (o Esc) per uscire. Clic e tocco sulla foto non aprono né chiudono il tutto schermo.
+   Pulsante ⓘ accanto (o tasto I): riquadro con dati di scatto e luogo (data-info); resta aperto cambiando foto, Esc lo chiude.
    Zoom, solo a tutto schermo (fino a 4×): pizzico (touch e trackpad), Ctrl + rotella, doppio tocco, tasti + − 0.
    Foto ingrandita: dito, trascinamento o scorrimento la spostano (non cambiano foto); clic o doppio tocco tornano a 1×.
    Ingrandendo arriva la variante a piena larghezza (data-zoom), se il browser legge l'AVIF. */
@@ -64,7 +65,7 @@
   const N = figs.length;
   let lb, thumbs, focus, cap, items = [], slides = [], pos = [], mid = [], built = false, measured = '';
   let cur = 0, target = 0, min = 0, max = 0, active = -1, raf = 0, last = 0, fast = false, opener = null, introT = 0;
-  let fsBtn; // pulsante del tutto schermo
+  let fsBtn, infoBtn, info; // pulsanti del tutto schermo e delle informazioni, riquadro delle informazioni
   let z = 1, px = 0, py = 0; // zoom della foto attiva: scala e spostamento (px) rispetto al centro
   const ZMAX = 4;
 
@@ -73,10 +74,12 @@
     lb = document.createElement('div');
     lb.className = 'lb'; lb.tabIndex = -1; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', 'Fotografie');
     lb.innerHTML = '<button class="lb-x" type="button" aria-label="Chiudi"><i></i><i></i></button><div class="lb-focus"></div>'
-      + '<button class="lb-fs" type="button" aria-label="Tutto schermo" aria-pressed="false"><svg viewBox="0 0 17 17" aria-hidden="true">'
+      + '<button class="lb-btn lb-i" type="button" aria-label="Informazioni sullo scatto" aria-expanded="false" aria-controls="lb-info"><svg viewBox="0 0 17 17" aria-hidden="true">'
+      + '<circle cx="8.5" cy="8.5" r="7.2"/><path d="M8.5 7.6v4.6M8.5 4.6v1.5"/></svg></button>'
+      + '<button class="lb-btn lb-fs" type="button" aria-label="Tutto schermo" aria-pressed="false"><svg viewBox="0 0 17 17" aria-hidden="true">'
       + '<path class="lb-fs-on" d="M1.5 6V1.5H6M11 1.5h4.5V6M15.5 11v4.5H11M6 15.5H1.5V11"/>'
       + '<path class="lb-fs-off" d="M6 1.5V6H1.5M15.5 6H11V1.5M11 15.5V11h4.5M1.5 11H6v4.5"/></svg></button>'
-      + '<p class="lb-cap"></p><div class="lb-thumbs"></div>'; // il pulsante viene dopo la foto: il CSS lo mostra al passaggio su di lei
+      + '<div class="lb-info" id="lb-info" role="region" aria-label="Informazioni sullo scatto"></div><p class="lb-cap"></p><div class="lb-thumbs"></div>'; // i pulsanti vengono dopo la foto: il CSS li mostra al passaggio su di lei
     focus = lb.querySelector('.lb-focus'); thumbs = lb.querySelector('.lb-thumbs'); cap = lb.querySelector('.lb-cap');
     figs.forEach((f, n) => {
       const src = f.querySelector('picture'), img = src.querySelector('img');
@@ -94,6 +97,8 @@
     lb.querySelector('.lb-x').addEventListener('click', close);
     fsBtn = lb.querySelector('.lb-fs');
     fsBtn.addEventListener('click', () => setFull(!isFull()));
+    infoBtn = lb.querySelector('.lb-i'); info = lb.querySelector('.lb-info');
+    infoBtn.addEventListener('click', () => setInfo(!isInfo()));
     focus.addEventListener('click', onFocusClick);
     focus.addEventListener('pointerdown', onPointerDown);
     // Safari su Mac: il pizzico del trackpad arriva come "gesture" (non come Ctrl + rotella). Su iPhone e iPad lo gestiscono
@@ -122,8 +127,24 @@
     if (active >= 0) { slides[active].classList.remove('on'); items[active].classList.remove('is-active'); }
     active = n; slides[n].classList.add('on'); items[n].classList.add('is-active');
     cap.textContent = `${String(n + 1).padStart(2, '0')} — ${figs[n].dataset.title}`;
+    fillInfo(n);
     [n - 1, n, n + 1].forEach(fill);
     placeCap();
+  };
+  // informazioni della foto n: tre gruppi (attrezzatura, esposizione, luogo) con i soli dati presenti
+  const fillInfo = (n) => {
+    const d = JSON.parse(figs[n].dataset.info || 'null');
+    infoBtn.hidden = !d; info.replaceChildren();
+    if (!d) return;
+    const img = figs[n].querySelector('img');
+    const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+    const group = (tag, nodes) => { if (nodes.length) { const g = document.createElement(tag); g.append(...nodes); info.append(g); } };
+    group('div', [d.camera, d.lens, `${img.getAttribute('width')} × ${img.getAttribute('height')}`].filter(Boolean).map((t) => el('p', t)));
+    const list = (rows) => group('dl', rows.filter(([, v]) => v).flatMap(([k, v]) => [el('dt', k), el('dd', v)]));
+    list([['Focale', d.focal && `${d.focal} mm`], ['Tempo', d.shutter && `${d.shutter} s`], ['Diaframma', d.aperture && `f/${d.aperture}`], ['ISO', d.iso]]);
+    // un nome ripetuto si scrive una volta sola: come City se è uguale a Location, altrimenti alla prima voce
+    list([['Location', d.location !== d.city && d.location], ['City', d.city],
+      ['Province', d.state !== d.city && d.state !== d.location && d.state], ['Country', d.country]]);
   };
   // la foto (contain) è centrata nella sua area: la didascalia sale fino al suo bordo inferiore (mobile, iPad e desktop)
   // e il pulsante del tutto schermo si posa sul suo angolo in basso a destra
@@ -187,7 +208,7 @@
     lb.focus({ preventScroll: true }); // niente anello sulla X all'apertura
   };
   const close = () => {
-    setFull(false);
+    setInfo(false); setFull(false);
     lb.classList.remove('open'); document.documentElement.style.overflow = '';
     introT = setTimeout(() => { cancelAnimationFrame(raf); lb.classList.remove('in'); }, 500);
     if (opener) opener.focus({ preventScroll: true });
@@ -196,6 +217,8 @@
   // tutto schermo nella finestra del browser: la classe "full" nasconde miniature, didascalia e X, allarga la foto e scurisce
   // lo sfondo. Il visore si ferma sulla foto attiva: un'inerzia residua della rotella non deve portare alla foto successiva.
   const theme = document.querySelector('meta[name="theme-color"]'), themeLight = theme && theme.content;
+  const isInfo = () => lb.classList.contains('info');
+  const setInfo = (on) => { lb.classList.toggle('info', on); infoBtn.setAttribute('aria-expanded', on); };
   const isFull = () => lb.classList.contains('full');
   const setFull = (on) => {
     if (!lb || isFull() === on) return;
@@ -352,8 +375,9 @@
   }
   function onKey(e) {
     if (!lb.classList.contains('open')) return;
-    if (e.key === 'Escape') { if (z > 1) zoomAt(1, 0, 0, true); else if (isFull()) setFull(false); else close(); }
+    if (e.key === 'Escape') { if (isInfo() && !infoBtn.hidden) setInfo(false); else if (z > 1) zoomAt(1, 0, 0, true); else if (isFull()) setFull(false); else close(); }
     else if (e.key === 'f' || e.key === 'F') setFull(!isFull());
+    else if ((e.key === 'i' || e.key === 'I') && !e.metaKey && !e.ctrlKey && !e.altKey) { if (!infoBtn.hidden) setInfo(!isInfo()); }
     else if (isFull() && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
       e.preventDefault();
       const { r } = box(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
@@ -362,7 +386,7 @@
     else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); goTo(active + 1); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); goTo(active - 1); }
     else if (e.key === 'Tab') { // il focus resta dentro la finestra
-      const f = [...lb.querySelectorAll('button')].filter((b) => getComputedStyle(b).visibility !== 'hidden'), a = document.activeElement; // a tutto schermo X e miniature sono nascoste
+      const f = [...lb.querySelectorAll('button')].filter((b) => !b.hidden && getComputedStyle(b).visibility !== 'hidden'), a = document.activeElement; // a tutto schermo X e miniature sono nascoste
       if (e.shiftKey && a === f[0]) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && a === f.at(-1)) { e.preventDefault(); f[0].focus(); }
     }
   }

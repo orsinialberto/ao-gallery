@@ -184,21 +184,40 @@ main{padding-top:var(--header-h)}
 .lb-x::before{content:"";position:absolute;inset:-10px}  /* area di tocco 44 px */
 .lb-x i{font-style:normal;position:absolute;left:2px;right:2px;top:12px;height:1px;background:currentColor}
 .lb-x i:first-child{transform:rotate(45deg)}.lb-x i:last-child{transform:rotate(-45deg)}
-/* pulsante del tutto schermo: sopra la foto, nell'angolo in basso a destra (--fs-x e --fs-y da script.js), su un cerchio scuro
-   semitrasparente che lo rende leggibile su qualsiasi foto. Con il mouse compare al passaggio sulla foto (o col focus da tastiera);
-   sui dispositivi touch è sempre visibile ed entra insieme alla foto. A tutto schermo va nell'angolo in basso a destra, sempre visibile */
-.lb-fs{position:absolute;left:var(--fs-x,auto);top:var(--fs-y,auto);width:32px;height:32px;padding:8px;z-index:12;background:rgba(20,19,17,.45);border:0;border-radius:50%;cursor:pointer;color:#f2efe8;outline:none;opacity:0;transition:opacity .25s var(--ease-out)}
-.lb-fs:focus-visible{outline:1px solid var(--color-text);outline-offset:3px}
-.lb-fs::before{content:"";position:absolute;inset:-6px}  /* area di tocco 44 px */
-.lb-fs svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.3}
+/* pulsanti ⓘ e tutto schermo: sopra la foto, nell'angolo in basso a destra (--fs-x e --fs-y da script.js), su un cerchio scuro
+   semitrasparente che li rende leggibili su qualsiasi foto. Con il mouse compaiono al passaggio sulla foto (o col focus da tastiera);
+   sui dispositivi touch sono sempre visibili ed entrano insieme alla foto. A tutto schermo vanno nell'angolo in basso a destra, sempre visibili */
+.lb-btn{position:absolute;left:var(--fs-x,auto);top:var(--fs-y,auto);width:32px;height:32px;padding:8px;z-index:12;background:rgba(20,19,17,.45);border:0;border-radius:50%;cursor:pointer;color:#f2efe8;outline:none;opacity:0;transition:opacity .25s var(--ease-out)}
+.lb-btn[hidden]{display:none}
+.lb-i{margin-left:-44px}  /* a sinistra del tutto schermo: 12 px di spazio, aree di tocco affiancate */
+.lb-btn:focus-visible{outline:1px solid var(--color-text);outline-offset:3px}
+.lb-btn::before{content:"";position:absolute;inset:-6px}  /* area di tocco 44 px */
+.lb-btn svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.3}
 .lb-fs .lb-fs-off,.lb.full .lb-fs .lb-fs-on{display:none}.lb.full .lb-fs .lb-fs-off{display:inline}
-.lb.in .lb-fs{opacity:1;transition:opacity .79s var(--cubic) .49s}
+.lb.in .lb-btn{opacity:1;transition:opacity .79s var(--cubic) .49s}
 @media (hover:hover) and (pointer:fine){
-  .lb.in .lb-fs{opacity:0;transition:opacity .25s var(--ease-out)}
-  .lb.in .lb-focus:hover ~ .lb-fs,.lb.in .lb-fs:hover,.lb.in .lb-fs:focus-visible{opacity:1}
+  .lb.in .lb-btn{opacity:0;transition:opacity .25s var(--ease-out)}
+  .lb.in .lb-focus:hover ~ .lb-btn,.lb.in .lb-btn:hover,.lb.in .lb-btn:focus-visible,.lb.in.info .lb-btn{opacity:1}
+  .lb.in:has(.lb-btn:hover) .lb-btn,.lb.in:has(.lb-btn:focus-visible) .lb-btn{opacity:1}  /* i due pulsanti restano sempre insieme */
 }
-.lb.full .lb-fs{left:auto;top:auto;right:var(--margin);bottom:calc(var(--pad) + env(safe-area-inset-bottom));opacity:1;transition-delay:0s}
-.lb.full .lb-fs:focus-visible{outline-color:#f2efe8}
+.lb.full .lb-btn{left:auto;top:auto;right:var(--margin);bottom:calc(var(--pad) + env(safe-area-inset-bottom));opacity:1;transition-delay:0s}
+.lb.full .lb-i{margin:0 44px 0 0}
+.lb.full .lb-btn:focus-visible{outline-color:#f2efe8}
+/* riquadro delle informazioni: sopra i pulsanti, allineato a destra con loro. Non riceve clic né scorrimento: passano alla foto */
+.lb-info{position:absolute;z-index:12;right:calc(100% - var(--fs-x,0px) - 32px);bottom:calc(100% - var(--fs-y,0px) + 12px);box-sizing:border-box;width:264px;padding:4px 16px;
+  background:rgba(20,19,17,.88);color:#f2efe8;font-size:14px;line-height:1.55;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .2s var(--ease-out),visibility .2s var(--ease-out)}
+.lb.info .lb-info:not(:empty){opacity:1;visibility:visible}
+.lb.full .lb-info{right:var(--margin);bottom:calc(var(--pad) + env(safe-area-inset-bottom) + 44px)}
+.lb-info>*{margin:0;padding:11px 0}
+.lb-info>*+*{border-top:1px solid rgba(242,239,232,.18)}
+.lb-info p,.lb-info dd{margin:0}
+.lb-info dl{display:grid;grid-template-columns:1fr 1fr;align-content:start}
+.lb-info dt{color:#b9b5aa}
+@media (max-height:520px){  /* telefono in orizzontale: i gruppi si affiancano, dal margine destro */
+  .lb-info{right:var(--margin);display:flex;gap:16px;width:max-content;max-width:calc(100vw - var(--margin)*2)}
+  .lb-info>*+*{border-top:0;border-left:1px solid rgba(242,239,232,.18);padding-left:16px}
+  .lb-info dl{grid-template-columns:auto auto;column-gap:16px}
+}
 /* foto grande: area fissa al centro, tra colonna e margine opposto */
 .lb-focus{position:absolute;z-index:9;top:calc(var(--lh) + var(--pad)*2);bottom:calc(var(--lh) + var(--pad)*2);
   left:calc(var(--pad) + var(--tw) + var(--bump) + var(--pad)*1.5);right:var(--margin);
@@ -276,7 +295,7 @@ main{padding-top:var(--header-h)}
   .rv{animation:none;opacity:1}
   .nav .chev{transition:none}
   .gal[open] .gal-menu{animation:none}
-  .lb,.lb-focus,.lb-cap,.lb-thumbs,.lb-x,.lb-thumb .lb-m,.lb-slide.lb-anim,.lb-hi,.to-top{transition:none}
+  .lb,.lb-focus,.lb-info,.lb-cap,.lb-thumbs,.lb-x,.lb-thumb .lb-m,.lb-slide.lb-anim,.lb-hi,.to-top{transition:none}
   .fluid .ph.reveal-wait a{opacity:1;transform:none}
   .fluid .ph.reveal-in a{transition:none}
 }

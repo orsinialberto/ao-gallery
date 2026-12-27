@@ -18,7 +18,8 @@ const OG_ALT = 'Barche ormeggiate al tramonto, con il sole sopra le montagne';
 const SITE = 'https://gallery.albertorsini.it'; // dominio di pubblicazione (sitemap, canonical, Open Graph)
 
 // Elenco foto: content/photos.json (aggiornato anche in automatico da scripts/add-photos.mjs) · alt · titolo (didascalia
-// del visore; il numero viene dall'ordine) · date (data di scatto, dai metadati) · tags (raccolte della galleria, facoltativo).
+// del visore; il numero viene dall'ordine) · date (data di scatto, dai metadati) · tags (raccolte della galleria, facoltativo)
+// · info (dati di scatto e luogo per il pulsante ⓘ del visore, facoltativo; vedi readInfo in images-lib.mjs).
 // Ordine del board: dalla data di scatto più recente alla più vecchia; le foto senza data vanno dopo, nell'ordine del file.
 const data = JSON.parse(await readFile(root + 'content/photos.json', 'utf8'));
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -54,7 +55,7 @@ const picture = (id, alt, sizes, attrs) => {
 
 // Collage di un elenco di foto (già in ordine): figure per #s02-griglia e regole di posizionamento (desktop e mobile)
 function collage(photos) {
-  const P = photos.map(({ id, alt, title }) => [id, esc(alt), esc(title)]);
+  const P = photos.map(({ id, alt, title, info }) => [id, esc(alt), esc(title), info ? ` data-info="${esc(JSON.stringify(info))}"` : '']);
   const GROUPS = [];
   for (let n = 1, k = 0; n <= P.length; k++) {
     const slots = SCHEMA[k % SCHEMA.length].slice(0, P.length - n + 1);
@@ -95,7 +96,7 @@ function collage(photos) {
     const big = variantUrl(id, jpegWidths(m).at(-1), 'jpg', m.v);
     const sizes = `(max-width:767px) ${Math.round(((m2 - m1) / 8) * 100)}vw, ${Math.round(((c2 - c1) / 24) * 100)}vw`;
     const eager = i < 4 || id === 'DSC00497';
-    html += `  <figure class="ph p${n} rv" style="--d:${(0.288 + i * 0.024).toFixed(3)}s;--ar:${m.width}/${m.height}" data-title="${P[i][2]}"${m.zoom ? ` data-zoom="${zoomUrl(id, m)}"` : ''}><a href="${big}" aria-label="Ingrandisci: ${alt}">` +
+    html += `  <figure class="ph p${n} rv" style="--d:${(0.288 + i * 0.024).toFixed(3)}s;--ar:${m.width}/${m.height}" data-title="${P[i][2]}"${P[i][3]}${m.zoom ? ` data-zoom="${zoomUrl(id, m)}"` : ''}><a href="${big}" aria-label="Ingrandisci: ${alt}">` +
       `${picture(id, alt, sizes, `${eager ? (i === 0 ? ' fetchpriority="high"' : '') : ' loading="lazy"'} decoding="async"`)}</a></figure>\n`;
     desk += `.p${n}{grid-column:${c1}/${c2};grid-row:${r1}/${r2}}\n`;
     mob += `  .p${n}{grid-column:${m1}/${m2};grid-row:${mr1}/${mr2}}\n`;
